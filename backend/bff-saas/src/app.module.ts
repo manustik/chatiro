@@ -3,6 +3,7 @@ import { ConfigModule } from '@nestjs/config';
 import { PrismaModule } from './prisma';
 import { AuthModule } from './modules/auth';
 import { TenantModule } from './modules/tenant';
+import { WhatsAppBffModule } from './modules/whatsapp';
 
 @Module({
   imports: [
@@ -10,6 +11,7 @@ import { TenantModule } from './modules/tenant';
     PrismaModule,
     AuthModule,
     TenantModule,
+    WhatsAppBffModule,
   ],
 })
 export class AppModule {}
