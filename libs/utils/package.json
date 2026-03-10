@@ -1,0 +1,7 @@
+{
+  "name": "@chatiro/utils",
+  "version": "0.1.0",
+  "description": "Chatiro shared utilities",
+  "main": "src/index.ts",
+  "private": true
+}

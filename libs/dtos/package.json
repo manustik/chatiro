@@ -1,0 +1,10 @@
+{
+  "name": "@chatiro/dtos",
+  "version": "0.1.0",
+  "description": "Chatiro shared DTOs",
+  "main": "src/index.ts",
+  "private": true,
+  "dependencies": {
+    "zod": "^3.24.0"
+  }
+}

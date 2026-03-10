@@ -1,0 +1,16 @@
+import { NestFactory } from '@nestjs/core';
+import { AppModule } from './app.module';
+
+async function bootstrap() {
+  const app = await NestFactory.create(AppModule);
+
+  app.setGlobalPrefix('api/v1');
+  app.enableCors({
+    origin: ['http://localhost:4200'],
+  });
+
+  const port = process.env.BFF_SAAS_PORT ?? 3020;
+  await app.listen(port);
+  console.log(`[BFF-SaaS] Running on http://localhost:${port}/api/v1`);
+}
+bootstrap();

@@ -1,0 +1,252 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+// ============================================
+// TENANT (core entity)
+// ============================================
+
+model Tenant {
+  id   String @id @default(uuid())
+  name String
+  slug String @unique
+
+  ownerId String // Supabase user ID
+  plan    Plan         @default(FREE_TRIAL)
+  status  TenantStatus @default(PROVISIONING)
+
+  // Stripe
+  stripeCustomerId     String?
+  stripeSubscriptionId String?
+
+  // Bot config
+  botName             String  @default("Asistente")
+  systemPrompt        String? @db.Text
+  language            String  @default("es")
+  welcomeMessage      String?
+  businessDescription String? @db.Text
+  businessHours       Json?   // { monday: { open: "09:00", close: "20:00", closed: false }, ... }
+  faqContent          String? @db.Text
+  sector              String?
+
+  // WhatsApp
+  whatsappProvider    WhatsAppProvider @default(EVOLUTION)
+  whatsappPhoneNumber String?
+  whatsappInstanceId  String? // Evolution instance name
+  whatsappWabaId      String? // Meta WABA ID (phase 2)
+  whatsappConnected   Boolean @default(false)
+
+  // Chatwoot (Professional+)
+  chatwootAccountId Int?
+  chatwootApiToken  String?
+  chatwootInboxId   Int?
+
+  // Owner contact (for notifications)
+  ownerPhone String?
+  ownerEmail String?
+
+  // Usage limits
+  messagesPerMonth Int @default(1000)
+  messagesUsed     Int @default(0)
+
+  // Features
+  features Json @default("{}")
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  conversations WhatsAppConversation[]
+  tools         TenantTool[]
+  apiKeys       TenantApiKey[]
+  usageRecords  UsageRecord[]
+  leads         Lead[]
+  appointments  Appointment[]
+
+  @@index([ownerId])
+  @@index([status])
+}
+
+// ============================================
+// TENANT TOOLS
+// ============================================
+
+model TenantTool {
+  id          String  @id @default(uuid())
+  tenantId    String
+  tenant      Tenant  @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  name        String // "get_business_info", "collect_lead", etc.
+  description String
+  parameters  Json // JSON Schema
+  endpoint    String? // webhook URL for custom tools
+  enabled     Boolean @default(true)
+  isPremium   Boolean @default(false)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([tenantId, name])
+  @@index([tenantId])
+}
+
+// ============================================
+// TENANT API KEYS (future)
+// ============================================
+
+model TenantApiKey {
+  id         String    @id @default(uuid())
+  tenantId   String
+  tenant     Tenant    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  key        String    @unique
+  name       String
+  lastUsedAt DateTime?
+  expiresAt  DateTime?
+
+  createdAt DateTime @default(now())
+
+  @@index([tenantId])
+}
+
+// ============================================
+// WHATSAPP CONVERSATIONS
+// ============================================
+
+model WhatsAppConversation {
+  id          BigInt @id @default(autoincrement())
+  tenantId    String
+  tenant      Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  phoneNumber String
+
+  chatwootConversationId Int?
+  chatwootContactId      Int?
+  language               String?
+  context                Json? // conversation memory / session data
+  handedOffToAgent       Boolean  @default(false)
+  lastAgentResponseAt    DateTime?
+  lastMessageAt          DateTime?
+
+  createdAt DateTime             @default(now())
+  updatedAt DateTime             @updatedAt
+  messages  WhatsAppMessageLog[]
+
+  @@unique([tenantId, phoneNumber])
+  @@index([tenantId])
+  @@index([chatwootConversationId])
+  @@index([lastMessageAt])
+}
+
+// ============================================
+// WHATSAPP MESSAGE LOG
+// ============================================
+
+model WhatsAppMessageLog {
+  id             BigInt               @id @default(autoincrement())
+  conversationId BigInt
+  conversation   WhatsAppConversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  messageId      String               @unique
+  direction      String // 'incoming' | 'outgoing'
+  content        String               @db.Text
+  messageType    String               @default("text")
+  intent         String? // AI classification
+  aiResponse     Boolean              @default(false)
+  toolUsed       String? // which tool was called, if any
+
+  createdAt DateTime @default(now())
+
+  @@index([conversationId])
+  @@index([createdAt])
+}
+
+// ============================================
+// USAGE TRACKING
+// ============================================
+
+model UsageRecord {
+  id          String @id @default(uuid())
+  tenantId    String
+  tenant      Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  month       String // "2026-03"
+  messages    Int    @default(0)
+  aiTokensIn  Int    @default(0)
+  aiTokensOut Int    @default(0)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([tenantId, month])
+}
+
+// ============================================
+// LEADS (captured by collect_lead tool)
+// ============================================
+
+model Lead {
+  id       String  @id @default(uuid())
+  tenantId String
+  tenant   Tenant  @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  name     String?
+  email    String?
+  phone    String?
+  interest String?
+  source   String  @default("whatsapp") // whatsapp, web
+  status   String  @default("new") // new, contacted, converted
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([tenantId])
+  @@index([createdAt])
+}
+
+// ============================================
+// APPOINTMENTS (captured by book_appointment tool)
+// ============================================
+
+model Appointment {
+  id       String  @id @default(uuid())
+  tenantId String
+  tenant   Tenant  @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  name     String
+  phone    String?
+  email    String?
+  date     String? // requested date
+  time     String? // requested time
+  service  String? // what service
+  notes    String?
+  status   String  @default("pending") // pending, confirmed, cancelled
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([tenantId])
+  @@index([status])
+  @@index([createdAt])
+}
+
+// ============================================
+// ENUMS
+// ============================================
+
+enum Plan {
+  FREE_TRIAL
+  STARTER
+  PROFESSIONAL
+  ENTERPRISE
+}
+
+enum TenantStatus {
+  PROVISIONING
+  ACTIVE
+  SUSPENDED
+  CANCELLED
+}
+
+enum WhatsAppProvider {
+  EVOLUTION
+  META_CLOUD
+}

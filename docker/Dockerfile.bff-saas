@@ -1,0 +1,25 @@
+FROM node:20-alpine AS base
+RUN corepack enable && corepack prepare pnpm@9.15.0 --activate
+WORKDIR /app
+
+COPY package.json pnpm-workspace.yaml pnpm-lock.yaml ./
+COPY backend/bff-saas/package.json backend/bff-saas/
+COPY libs/dtos/package.json libs/dtos/
+COPY libs/utils/package.json libs/utils/
+
+RUN pnpm install --frozen-lockfile --filter @chatiro/bff-saas...
+
+COPY libs/ libs/
+COPY backend/bff-saas/ backend/bff-saas/
+
+RUN pnpm --filter @chatiro/bff-saas build
+
+# ── Production stage ─────────────────────────────
+FROM node:20-alpine
+WORKDIR /app
+
+COPY --from=base /app/backend/bff-saas/dist ./dist
+COPY --from=base /app/backend/bff-saas/node_modules ./node_modules
+
+EXPOSE 3020
+CMD ["node", "dist/main.js"]

@@ -1,0 +1,37 @@
+FROM node:20-alpine AS base
+RUN corepack enable && corepack prepare pnpm@9.15.0 --activate
+WORKDIR /app
+
+# Copy workspace config
+COPY package.json pnpm-workspace.yaml pnpm-lock.yaml ./
+
+# Copy package.json files for all workspaces
+COPY backend/platform/package.json backend/platform/
+COPY libs/dtos/package.json libs/dtos/
+COPY libs/utils/package.json libs/utils/
+
+# Install dependencies
+RUN pnpm install --frozen-lockfile --filter @chatiro/platform...
+
+# Copy source code
+COPY libs/ libs/
+COPY backend/platform/ backend/platform/
+
+# Generate Prisma client
+RUN pnpm --filter @chatiro/platform prisma:generate
+
+# Build
+RUN pnpm --filter @chatiro/platform build
+
+# ── Production stage ─────────────────────────────
+FROM node:20-alpine
+RUN corepack enable && corepack prepare pnpm@9.15.0 --activate
+WORKDIR /app
+
+COPY --from=base /app/backend/platform/dist ./dist
+COPY --from=base /app/backend/platform/node_modules ./node_modules
+COPY --from=base /app/backend/platform/prisma ./prisma
+COPY --from=base /app/node_modules/.pnpm node_modules/.pnpm
+
+EXPOSE 3011
+CMD ["node", "dist/main.js"]

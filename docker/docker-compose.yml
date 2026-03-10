@@ -1,0 +1,108 @@
+version: '3.8'
+
+services:
+  # ── Reverse Proxy ──────────────────────────────
+  nginx:
+    image: nginx:alpine
+    ports:
+      - '80:80'
+      - '443:443'
+    volumes:
+      - ./nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+      - ./nginx/certs:/etc/nginx/certs:ro
+    depends_on:
+      - platform
+      - bff-saas
+      - bot-engine
+    restart: unless-stopped
+    networks:
+      - chatiro
+
+  # ── Platform API (core multi-tenant) ───────────
+  platform:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile.platform
+    env_file: ../.env
+    expose:
+      - '3011'
+    depends_on:
+      - chromadb
+    restart: unless-stopped
+    networks:
+      - chatiro
+
+  # ── BFF SaaS (dashboard backend) ──────────────
+  bff-saas:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile.bff-saas
+    env_file: ../.env
+    expose:
+      - '3020'
+    depends_on:
+      - platform
+    restart: unless-stopped
+    networks:
+      - chatiro
+
+  # ── Bot Engine (WhatsApp message processing) ──
+  bot-engine:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile.bot-engine
+    env_file: ../.env
+    expose:
+      - '3030'
+    depends_on:
+      - platform
+    restart: unless-stopped
+    networks:
+      - chatiro
+
+  # ── Evolution API (WhatsApp connection) ────────
+  evolution:
+    image: atendai/evolution-api:latest
+    env_file: ../.env
+    environment:
+      - SERVER_PORT=8080
+    expose:
+      - '8080'
+    volumes:
+      - evolution_data:/evolution/instances
+    restart: unless-stopped
+    networks:
+      - chatiro
+
+  # ── ChromaDB (RAG vector store) ────────────────
+  chromadb:
+    image: chromadb/chroma:latest
+    expose:
+      - '8000'
+    volumes:
+      - chroma_data:/chroma/chroma
+    restart: unless-stopped
+    networks:
+      - chatiro
+
+  # ── Chatwoot (Professional plan agent panel) ──
+  # Uncomment when ready for Professional tier
+  # chatwoot:
+  #   image: chatwoot/chatwoot:latest
+  #   env_file: ../.env.chatwoot
+  #   expose:
+  #     - '3000'
+  #   volumes:
+  #     - chatwoot_data:/app/storage
+  #   restart: unless-stopped
+  #   networks:
+  #     - chatiro
+
+volumes:
+  evolution_data:
+  chroma_data:
+  # chatwoot_data:
+
+networks:
+  chatiro:
+    driver: bridge

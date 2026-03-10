@@ -1,0 +1,34 @@
+{
+  "name": "chatiro",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Chatiro — WhatsApp Bot SaaS",
+  "scripts": {
+    "dev": "concurrently -n platform,bot-engine,bff-saas,dashboard -c blue,green,yellow,magenta \"pnpm dev:platform\" \"pnpm dev:bot-engine\" \"pnpm dev:bff-saas\" \"pnpm dev:dashboard\"",
+    "dev:platform": "pnpm --filter @chatiro/platform dev",
+    "dev:bot-engine": "pnpm --filter @chatiro/bot-engine dev",
+    "dev:bff-saas": "pnpm --filter @chatiro/bff-saas dev",
+    "dev:dashboard": "pnpm --filter @chatiro/dashboard dev",
+    "build": "pnpm -r build",
+    "build:platform": "pnpm --filter @chatiro/platform build",
+    "build:bot-engine": "pnpm --filter @chatiro/bot-engine build",
+    "build:bff-saas": "pnpm --filter @chatiro/bff-saas build",
+    "build:dashboard": "pnpm --filter @chatiro/dashboard build",
+    "lint": "biome check .",
+    "lint:fix": "biome check --write .",
+    "db:migrate": "pnpm --filter @chatiro/platform prisma:migrate",
+    "db:generate": "pnpm --filter @chatiro/platform prisma:generate",
+    "db:seed": "pnpm --filter @chatiro/platform prisma:seed",
+    "db:studio": "pnpm --filter @chatiro/platform prisma:studio",
+    "kill:ports": "lsof -ti:3011,3020,3030,4200 | xargs kill -9 2>/dev/null || true"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "^1.9.0",
+    "concurrently": "^9.1.0"
+  },
+  "engines": {
+    "node": ">=20.0.0",
+    "pnpm": ">=8.15.0"
+  },
+  "packageManager": "pnpm@9.15.0"
+}

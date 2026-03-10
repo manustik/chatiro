@@ -1,0 +1,25 @@
+FROM node:20-alpine AS base
+RUN corepack enable && corepack prepare pnpm@9.15.0 --activate
+WORKDIR /app
+
+COPY package.json pnpm-workspace.yaml pnpm-lock.yaml ./
+COPY backend/bot-engine/package.json backend/bot-engine/
+COPY libs/dtos/package.json libs/dtos/
+COPY libs/utils/package.json libs/utils/
+
+RUN pnpm install --frozen-lockfile --filter @chatiro/bot-engine...
+
+COPY libs/ libs/
+COPY backend/bot-engine/ backend/bot-engine/
+
+RUN pnpm --filter @chatiro/bot-engine build
+
+# ── Production stage ─────────────────────────────
+FROM node:20-alpine
+WORKDIR /app
+
+COPY --from=base /app/backend/bot-engine/dist ./dist
+COPY --from=base /app/backend/bot-engine/node_modules ./node_modules
+
+EXPOSE 3030
+CMD ["node", "dist/main.js"]

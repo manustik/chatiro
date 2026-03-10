@@ -1,0 +1,42 @@
+# Dependencies
+node_modules/
+.pnpm-store/
+
+# Build output
+dist/
+.angular/
+
+# Environment
+.env
+.env.local
+.env.*.local
+
+# IDE
+.idea/
+.vscode/
+*.swp
+*.swo
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Logs
+*.log
+logs/
+
+# Coverage
+coverage/
+
+# Prisma
+backend/platform/prisma/migrations/*.sql.bak
+
+# Docker
+docker/data/
+
+# Scripts with secrets
+scripts/create-clickup-tasks.py
+
+# Misc
+*.tgz
+.cache/
