@@ -16,11 +16,11 @@ import {
 } from '@chatiro/dtos';
 
 @Controller('tenant')
-@UseGuards(SupabaseGuard)
 export class TenantController {
   constructor(private tenantService: TenantService) {}
 
   @Get('me')
+  @UseGuards(SupabaseGuard)
   async getMyTenant(@CurrentUser('id') userId: string) {
     const tenant = await this.tenantService.findByOwner(userId);
     if (!tenant) return { tenant: null };
@@ -28,6 +28,7 @@ export class TenantController {
   }
 
   @Post()
+  @UseGuards(SupabaseGuard)
   async create(
     @CurrentUser('id') userId: string,
     @Body() body: any,
@@ -41,6 +42,7 @@ export class TenantController {
   }
 
   @Patch(':id/config')
+  @UseGuards(SupabaseGuard)
   async updateConfig(
     @CurrentUser('id') userId: string,
     @Param('id') tenantId: string,

@@ -2,9 +2,17 @@
   "name": "@chatiro/dtos",
   "version": "0.1.0",
   "description": "Chatiro shared DTOs",
-  "main": "src/index.ts",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
   "private": true,
+  "scripts": {
+    "build": "tsc",
+    "dev": "tsc --watch"
+  },
   "dependencies": {
     "zod": "^3.24.0"
+  },
+  "devDependencies": {
+    "typescript": "^5.7.3"
   }
 }
