@@ -156,6 +156,29 @@ export class WhatsAppController {
   }
 
   /**
+   * Internal endpoint: send a WhatsApp message via Evolution API.
+   * Called by Bot Engine.
+   */
+  @Post('send')
+  async sendMessage(
+    @Body() body: { instanceName: string; to: string; text: string },
+  ) {
+    const { instanceName, to, text } = body;
+
+    if (!instanceName || !to || !text) {
+      return { ok: false, reason: 'missing_fields' };
+    }
+
+    try {
+      await this.whatsappService.sendMessage(instanceName, to, text);
+      return { ok: true };
+    } catch (err) {
+      this.logger.error(`Failed to send message via ${instanceName}`, err);
+      return { ok: false, reason: 'send_failed' };
+    }
+  }
+
+  /**
    * Internal endpoint: get QR code for a tenant.
    * Called by BFF-SaaS.
    */

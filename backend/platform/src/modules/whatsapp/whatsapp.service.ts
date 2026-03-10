@@ -111,6 +111,14 @@ export class WhatsAppService {
     };
   }
 
+  async sendMessage(
+    instanceName: string,
+    to: string,
+    text: string,
+  ): Promise<void> {
+    await this.evolution.sendText(instanceName, to, text);
+  }
+
   async handleConnectionUpdate(
     tenantSlug: string,
     data: { state: string },
