@@ -1,0 +1,63 @@
+import {
+  Body,
+  Controller,
+  Get,
+  Param,
+  Patch,
+  Post,
+  Query,
+  UseGuards,
+} from '@nestjs/common';
+import { TenantService } from './tenant.service';
+import { SupabaseGuard, CurrentUser } from '../auth';
+import {
+  CreateTenantSchema,
+  UpdateTenantConfigSchema,
+} from '@chatiro/dtos';
+
+@Controller('tenant')
+@UseGuards(SupabaseGuard)
+export class TenantController {
+  constructor(private tenantService: TenantService) {}
+
+  @Get('me')
+  async getMyTenant(@CurrentUser('id') userId: string) {
+    const tenant = await this.tenantService.findByOwner(userId);
+    if (!tenant) return { tenant: null };
+    return { tenant };
+  }
+
+  @Post()
+  async create(
+    @CurrentUser('id') userId: string,
+    @Body() body: any,
+  ) {
+    const data = CreateTenantSchema.parse(body);
+    const tenant = await this.tenantService.create({
+      ...data,
+      ownerId: userId,
+    });
+    return { tenant };
+  }
+
+  @Patch(':id/config')
+  async updateConfig(
+    @CurrentUser('id') userId: string,
+    @Param('id') tenantId: string,
+    @Body() body: any,
+  ) {
+    const data = UpdateTenantConfigSchema.parse(body);
+    const tenant = await this.tenantService.updateConfig(
+      tenantId,
+      userId,
+      data,
+    );
+    return { tenant };
+  }
+
+  @Get('slug/check')
+  async checkSlug(@Query('slug') slug: string) {
+    const available = await this.tenantService.isSlugAvailable(slug);
+    return { slug, available };
+  }
+}
