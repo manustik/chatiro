@@ -24,6 +24,7 @@ describe('WhatsAppController', () => {
             getQrCode: jest.fn(),
             getConnectionStatus: jest.fn(),
             sendMessage: jest.fn(),
+            isBotSentMessage: jest.fn().mockReturnValue(false),
           },
         },
         {
@@ -254,6 +255,26 @@ describe('WhatsAppController', () => {
       messagesUsed: 5,
       messagesPerMonth: 1000,
     };
+
+    it('should ignore bot echo messages (fromMe sent by bot)', async () => {
+      (prisma.tenant.findUnique as jest.Mock).mockResolvedValue(activeTenant);
+      (whatsappService.isBotSentMessage as jest.Mock).mockReturnValue(true);
+
+      const result = await controller.handleWebhook('test-slug', {
+        event: 'messages.upsert',
+        data: {
+          key: {
+            remoteJid: '34600111222@s.whatsapp.net',
+            id: 'msg-bot-echo',
+            fromMe: true,
+          },
+          message: { conversation: 'Respuesta del bot' },
+        },
+      });
+
+      expect(result).toEqual({ ok: true, ignored: true, reason: 'bot_echo' });
+      expect(prisma.whatsAppConversation.update).not.toHaveBeenCalled();
+    });
 
     it('should mark conversation as handed off when agent sends fromMe message', async () => {
       (prisma.tenant.findUnique as jest.Mock).mockResolvedValue(activeTenant);

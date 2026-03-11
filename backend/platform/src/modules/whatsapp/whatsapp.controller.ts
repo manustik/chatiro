@@ -75,6 +75,11 @@ export class WhatsAppController {
 
     // Handle fromMe — human agent responding from the phone
     if (isFromMe) {
+      // Ignore bot's own messages (echoed back by Evolution)
+      if (this.whatsappService.isBotSentMessage(messageId)) {
+        return { ok: true, ignored: true, reason: 'bot_echo' };
+      }
+
       if (!textContent || !phoneNumber) {
         return { ok: true, ignored: true };
       }

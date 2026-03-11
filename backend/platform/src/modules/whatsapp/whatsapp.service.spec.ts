@@ -165,7 +165,10 @@ describe('WhatsAppService', () => {
 
   describe('sendMessage', () => {
     it('should delegate to Evolution sendText', async () => {
-      (evolution.sendText as jest.Mock).mockResolvedValue({});
+      jest.useFakeTimers();
+      (evolution.sendText as jest.Mock).mockResolvedValue({
+        key: { id: 'evo-msg-123' },
+      });
 
       await service.sendMessage('saas-demo', '34600111222', 'Hola!');
 
@@ -174,6 +177,36 @@ describe('WhatsAppService', () => {
         '34600111222',
         'Hola!',
       );
+      jest.useRealTimers();
+    });
+
+    it('should track sent messageId to filter bot echoes', async () => {
+      jest.useFakeTimers();
+      (evolution.sendText as jest.Mock).mockResolvedValue({
+        key: { id: 'evo-msg-456' },
+      });
+
+      await service.sendMessage('saas-demo', '34600111222', 'Hola!');
+
+      expect(service.isBotSentMessage('evo-msg-456')).toBe(true);
+      expect(service.isBotSentMessage('unknown-id')).toBe(false);
+
+      // After timeout, entry should be cleaned up
+      jest.advanceTimersByTime(61_000);
+      expect(service.isBotSentMessage('evo-msg-456')).toBe(false);
+
+      jest.useRealTimers();
+    });
+
+    it('should handle responses without key.id gracefully', async () => {
+      jest.useFakeTimers();
+      (evolution.sendText as jest.Mock).mockResolvedValue({});
+
+      await service.sendMessage('saas-demo', '34600111222', 'Hola!');
+
+      // Should not throw, just not track anything
+      expect(service.isBotSentMessage('')).toBe(false);
+      jest.useRealTimers();
     });
   });
 

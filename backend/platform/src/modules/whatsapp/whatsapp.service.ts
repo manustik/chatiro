@@ -12,6 +12,10 @@ export class WhatsAppService {
   private readonly logger = new Logger(WhatsAppService.name);
   private readonly platformUrl: string;
 
+  // Track messageIds sent by the bot to avoid interpreting them as agent handoff
+  private readonly botSentMessages = new Set<string>();
+  private readonly botSentMaxAge = 60_000; // cleanup after 60s
+
   constructor(
     private prisma: PrismaService,
     private evolution: EvolutionService,
@@ -116,7 +120,18 @@ export class WhatsAppService {
     to: string,
     text: string,
   ): Promise<void> {
-    await this.evolution.sendText(instanceName, to, text);
+    const result = await this.evolution.sendText(instanceName, to, text);
+
+    // Track the messageId so the webhook ignores the fromMe echo
+    const sentId = result?.key?.id;
+    if (sentId) {
+      this.botSentMessages.add(sentId);
+      setTimeout(() => this.botSentMessages.delete(sentId), this.botSentMaxAge);
+    }
+  }
+
+  isBotSentMessage(messageId: string): boolean {
+    return this.botSentMessages.has(messageId);
   }
 
   async handleConnectionUpdate(
