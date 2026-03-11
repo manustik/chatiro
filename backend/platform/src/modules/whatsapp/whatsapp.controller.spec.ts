@@ -30,7 +30,11 @@ describe('WhatsAppController', () => {
           provide: PrismaService,
           useValue: {
             tenant: { findUnique: jest.fn(), update: jest.fn() },
-            whatsAppConversation: { upsert: jest.fn() },
+            whatsAppConversation: {
+              upsert: jest.fn(),
+              findUnique: jest.fn(),
+              update: jest.fn(),
+            },
             whatsAppMessageLog: {
               findUnique: jest.fn(),
               create: jest.fn(),
@@ -239,6 +243,176 @@ describe('WhatsAppController', () => {
         'http://localhost:3030/api/v1/chat/whatsapp/webhook',
         expect.objectContaining({ method: 'POST' }),
       );
+    });
+  });
+
+  describe('handleWebhook — agent handoff', () => {
+    const activeTenant = {
+      id: 'tenant-1',
+      slug: 'test-slug',
+      status: 'ACTIVE',
+      messagesUsed: 5,
+      messagesPerMonth: 1000,
+    };
+
+    it('should mark conversation as handed off when agent sends fromMe message', async () => {
+      (prisma.tenant.findUnique as jest.Mock).mockResolvedValue(activeTenant);
+      (prisma.whatsAppConversation.findUnique as jest.Mock).mockResolvedValue({
+        id: BigInt(10),
+        handedOffToAgent: false,
+      });
+      (prisma.whatsAppConversation.update as jest.Mock).mockResolvedValue({});
+      (prisma.whatsAppMessageLog.create as jest.Mock).mockResolvedValue({});
+
+      const result = await controller.handleWebhook('test-slug', {
+        event: 'messages.upsert',
+        data: {
+          key: {
+            remoteJid: '34600111222@s.whatsapp.net',
+            id: 'msg-agent-1',
+            fromMe: true,
+          },
+          message: { conversation: 'Hola, soy el agente' },
+        },
+      });
+
+      expect(result).toEqual({ ok: true, action: 'agent_handoff' });
+      expect(prisma.whatsAppConversation.update).toHaveBeenCalledWith({
+        where: { id: BigInt(10) },
+        data: expect.objectContaining({
+          handedOffToAgent: true,
+        }),
+      });
+    });
+
+    it('should return conversation to bot when agent sends !bot', async () => {
+      (prisma.tenant.findUnique as jest.Mock).mockResolvedValue(activeTenant);
+      (prisma.whatsAppConversation.findUnique as jest.Mock).mockResolvedValue({
+        id: BigInt(10),
+        handedOffToAgent: true,
+      });
+      (prisma.whatsAppConversation.update as jest.Mock).mockResolvedValue({});
+
+      const result = await controller.handleWebhook('test-slug', {
+        event: 'messages.upsert',
+        data: {
+          key: {
+            remoteJid: '34600111222@s.whatsapp.net',
+            id: 'msg-bot-cmd',
+            fromMe: true,
+          },
+          message: { conversation: '!bot' },
+        },
+      });
+
+      expect(result).toEqual({ ok: true, action: 'returned_to_bot' });
+      expect(prisma.whatsAppConversation.update).toHaveBeenCalledWith({
+        where: { id: BigInt(10) },
+        data: { handedOffToAgent: false, lastAgentResponseAt: null },
+      });
+    });
+
+    it('should persist agent message in message log', async () => {
+      (prisma.tenant.findUnique as jest.Mock).mockResolvedValue(activeTenant);
+      (prisma.whatsAppConversation.findUnique as jest.Mock).mockResolvedValue({
+        id: BigInt(10),
+        handedOffToAgent: true,
+      });
+      (prisma.whatsAppConversation.update as jest.Mock).mockResolvedValue({});
+      (prisma.whatsAppMessageLog.create as jest.Mock).mockResolvedValue({});
+
+      await controller.handleWebhook('test-slug', {
+        event: 'messages.upsert',
+        data: {
+          key: {
+            remoteJid: '34600111222@s.whatsapp.net',
+            id: 'msg-agent-2',
+            fromMe: true,
+          },
+          message: { conversation: 'Le confirmo la cita' },
+        },
+      });
+
+      expect(prisma.whatsAppMessageLog.create).toHaveBeenCalledWith({
+        data: expect.objectContaining({
+          messageId: 'msg-agent-2',
+          direction: 'outgoing',
+          content: 'Le confirmo la cita',
+          aiResponse: false,
+        }),
+      });
+    });
+
+    it('should auto-return to bot after 30min timeout', async () => {
+      const thirtyOneMinutesAgo = new Date(Date.now() - 31 * 60 * 1000);
+
+      (prisma.tenant.findUnique as jest.Mock).mockResolvedValue(activeTenant);
+      (prisma.whatsAppMessageLog.findUnique as jest.Mock).mockResolvedValue(null);
+      (prisma.whatsAppConversation.upsert as jest.Mock).mockResolvedValue({
+        id: BigInt(10),
+        handedOffToAgent: true,
+        lastAgentResponseAt: thirtyOneMinutesAgo,
+      });
+      (prisma.whatsAppConversation.update as jest.Mock).mockResolvedValue({});
+      (prisma.whatsAppMessageLog.create as jest.Mock).mockResolvedValue({});
+      (prisma.tenant.update as jest.Mock).mockResolvedValue({});
+      mockFetch.mockResolvedValue({ ok: true, text: async () => '' });
+
+      await controller.handleWebhook('test-slug', {
+        event: 'messages.upsert',
+        data: {
+          key: {
+            remoteJid: '34600111222@s.whatsapp.net',
+            id: 'msg-after-timeout',
+            fromMe: false,
+          },
+          pushName: 'Juan',
+          message: { conversation: 'Sigues ahí?' },
+        },
+      });
+
+      // Should reset handoff
+      expect(prisma.whatsAppConversation.update).toHaveBeenCalledWith({
+        where: { id: BigInt(10) },
+        data: { handedOffToAgent: false, lastAgentResponseAt: null },
+      });
+
+      // Should still forward to bot engine
+      expect(mockFetch).toHaveBeenCalledWith(
+        'http://localhost:3030/api/v1/chat/whatsapp/webhook',
+        expect.objectContaining({ method: 'POST' }),
+      );
+    });
+
+    it('should NOT reset handoff if agent responded within 30min', async () => {
+      const fiveMinutesAgo = new Date(Date.now() - 5 * 60 * 1000);
+
+      (prisma.tenant.findUnique as jest.Mock).mockResolvedValue(activeTenant);
+      (prisma.whatsAppMessageLog.findUnique as jest.Mock).mockResolvedValue(null);
+      (prisma.whatsAppConversation.upsert as jest.Mock).mockResolvedValue({
+        id: BigInt(10),
+        handedOffToAgent: true,
+        lastAgentResponseAt: fiveMinutesAgo,
+      });
+      (prisma.whatsAppMessageLog.create as jest.Mock).mockResolvedValue({});
+      (prisma.tenant.update as jest.Mock).mockResolvedValue({});
+      mockFetch.mockResolvedValue({ ok: true, text: async () => '' });
+
+      await controller.handleWebhook('test-slug', {
+        event: 'messages.upsert',
+        data: {
+          key: {
+            remoteJid: '34600111222@s.whatsapp.net',
+            id: 'msg-during-handoff',
+            fromMe: false,
+          },
+          pushName: 'Juan',
+          message: { conversation: 'Ok gracias' },
+        },
+      });
+
+      // Should NOT reset handoff
+      expect(prisma.whatsAppConversation.update).not.toHaveBeenCalled();
     });
   });
 });

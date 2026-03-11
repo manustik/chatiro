@@ -45,11 +45,10 @@ export class WhatsAppController {
 
     const message = body.data;
 
-    // Skip group messages, status broadcasts, and messages from the bot itself
+    // Skip group messages and status broadcasts
     if (
       message.key?.remoteJid?.endsWith('@g.us') ||
-      message.key?.remoteJid === 'status@broadcast' ||
-      message.key?.fromMe
+      message.key?.remoteJid === 'status@broadcast'
     ) {
       return { ok: true, ignored: true };
     }
@@ -64,25 +63,87 @@ export class WhatsAppController {
       return { ok: false, reason: 'tenant_inactive' };
     }
 
-    // Check message limit
-    if (tenant.messagesUsed >= tenant.messagesPerMonth) {
-      this.logger.warn(`Message limit reached for tenant: ${tenantSlug}`);
-      return { ok: false, reason: 'limit_reached' };
-    }
-
-    // Extract message content
-    const from = message.key?.remoteJid?.replace('@s.whatsapp.net', '') ?? '';
+    const remoteJid = message.key?.remoteJid ?? '';
+    const phoneNumber = remoteJid.replace('@s.whatsapp.net', '');
     const messageId = message.key?.id ?? '';
-    const pushName = message.pushName ?? '';
+    const isFromMe = message.key?.fromMe === true;
 
     const textContent =
       message.message?.conversation ||
       message.message?.extendedTextMessage?.text ||
       '';
 
+    // Handle fromMe — human agent responding from the phone
+    if (isFromMe) {
+      if (!textContent || !phoneNumber) {
+        return { ok: true, ignored: true };
+      }
+
+      const conversation = await this.prisma.whatsAppConversation.findUnique({
+        where: {
+          tenantId_phoneNumber: { tenantId: tenant.id, phoneNumber },
+        },
+      });
+
+      if (!conversation) {
+        return { ok: true, ignored: true };
+      }
+
+      // "!bot" command returns conversation to bot mode
+      if (textContent.trim().toLowerCase() === '!bot') {
+        await this.prisma.whatsAppConversation.update({
+          where: { id: conversation.id },
+          data: { handedOffToAgent: false, lastAgentResponseAt: null },
+        });
+        this.logger.log(
+          `Conversation ${conversation.id} returned to bot mode`,
+        );
+        return { ok: true, action: 'returned_to_bot' };
+      }
+
+      // Mark conversation as handed off to agent
+      if (!conversation.handedOffToAgent) {
+        this.logger.log(
+          `Conversation ${conversation.id} handed off to human agent`,
+        );
+      }
+
+      await this.prisma.whatsAppConversation.update({
+        where: { id: conversation.id },
+        data: {
+          handedOffToAgent: true,
+          lastAgentResponseAt: new Date(),
+          lastMessageAt: new Date(),
+        },
+      });
+
+      // Persist agent message
+      if (messageId) {
+        await this.prisma.whatsAppMessageLog.create({
+          data: {
+            conversationId: conversation.id,
+            messageId,
+            direction: 'outgoing',
+            content: textContent,
+            messageType: 'text',
+            aiResponse: false,
+          },
+        });
+      }
+
+      return { ok: true, action: 'agent_handoff' };
+    }
+
+    // --- Incoming message from customer ---
+
     if (!textContent) {
-      // Non-text messages (audio, image, etc.) — skip for now
       return { ok: true, ignored: true, reason: 'non_text' };
+    }
+
+    // Check message limit
+    if (tenant.messagesUsed >= tenant.messagesPerMonth) {
+      this.logger.warn(`Message limit reached for tenant: ${tenantSlug}`);
+      return { ok: false, reason: 'limit_reached' };
     }
 
     // Deduplication check
@@ -96,12 +157,12 @@ export class WhatsAppController {
     // Persist conversation + message
     const conversation = await this.prisma.whatsAppConversation.upsert({
       where: {
-        tenantId_phoneNumber: { tenantId: tenant.id, phoneNumber: from },
+        tenantId_phoneNumber: { tenantId: tenant.id, phoneNumber },
       },
       update: { lastMessageAt: new Date() },
       create: {
         tenantId: tenant.id,
-        phoneNumber: from,
+        phoneNumber,
         lastMessageAt: new Date(),
       },
     });
@@ -122,7 +183,24 @@ export class WhatsAppController {
       data: { messagesUsed: { increment: 1 } },
     });
 
-    // Forward to Bot Engine
+    // Check handoff timeout (30 min without agent response → return to bot)
+    if (conversation.handedOffToAgent && conversation.lastAgentResponseAt) {
+      const elapsed =
+        Date.now() - conversation.lastAgentResponseAt.getTime();
+      const timeoutMs = 30 * 60 * 1000; // 30 minutes
+
+      if (elapsed > timeoutMs) {
+        await this.prisma.whatsAppConversation.update({
+          where: { id: conversation.id },
+          data: { handedOffToAgent: false, lastAgentResponseAt: null },
+        });
+        this.logger.log(
+          `Conversation ${conversation.id} returned to bot (timeout)`,
+        );
+      }
+    }
+
+    // Forward to Bot Engine (it will check handedOffToAgent itself)
     try {
       const res = await fetch(
         `${this.botEngineUrl}/api/v1/chat/whatsapp/webhook`,
@@ -134,10 +212,10 @@ export class WhatsAppController {
           },
           body: JSON.stringify({
             tenantId: tenant.id,
-            from,
+            from: phoneNumber,
             message: textContent,
             messageId,
-            pushName,
+            pushName: message.pushName ?? '',
             conversationId: conversation.id.toString(),
           }),
         },
