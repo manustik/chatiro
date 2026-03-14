@@ -8,6 +8,7 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatStepperModule } from '@angular/material/stepper';
 import { MatIconModule } from '@angular/material/icon';
 import { ApiService } from '../core/services/api.service';
+import { TenantService } from '../core/services/tenant.service';
 
 @Component({
   selector: 'app-onboarding',
@@ -90,6 +91,7 @@ import { ApiService } from '../core/services/api.service';
 export class OnboardingComponent {
   private api = inject(ApiService);
   private router = inject(Router);
+  private tenantService = inject(TenantService);
 
   step = signal(1);
   error = signal('');
@@ -139,6 +141,8 @@ export class OnboardingComponent {
         if (this.botName) config.botName = this.botName;
         if (this.description) config.businessDescription = this.description;
         if (this.sector) config.sector = this.sector;
+
+        this.tenantService.invalidate();
 
         if (Object.keys(config).length) {
           this.api.updateTenantConfig(tenantId, config).subscribe({

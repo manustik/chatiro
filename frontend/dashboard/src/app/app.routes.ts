@@ -1,5 +1,6 @@
 import { Routes } from '@angular/router';
 import { authGuard, guestGuard } from './core/guards/auth.guard';
+import { tenantGuard, noTenantGuard } from './core/guards/tenant.guard';
 
 export const routes: Routes = [
   {
@@ -14,12 +15,12 @@ export const routes: Routes = [
   },
   {
     path: 'onboarding',
-    canActivate: [authGuard],
+    canActivate: [authGuard, noTenantGuard],
     loadComponent: () => import('./pages/onboarding.component').then(m => m.OnboardingComponent),
   },
   {
     path: '',
-    canActivate: [authGuard],
+    canActivate: [authGuard, tenantGuard],
     loadComponent: () => import('./layout/shell.component').then(m => m.ShellComponent),
     children: [
       { path: 'dashboard', loadComponent: () => import('./pages/dashboard.component').then(m => m.DashboardComponent) },
