@@ -23,6 +23,7 @@ export class ChatService {
   private readonly logger = new Logger(ChatService.name);
   private readonly sentinelUrl: string;
   private readonly platformUrl: string;
+  private readonly aiModel: string;
   private readonly cacheTtl = 5 * 60 * 1000; // 5 minutes
   private configCache = new Map<string, TenantConfig>();
 
@@ -32,6 +33,7 @@ export class ChatService {
   ) {
     this.sentinelUrl = this.config.getOrThrow('SENTINEL_AI_URL');
     this.platformUrl = this.config.getOrThrow('PLATFORM_URL');
+    this.aiModel = this.config.get('AI_MODEL') || 'google/gemma-3-4b-it:free';
   }
 
   async handleMessage(msg: IncomingMessage): Promise<void> {
@@ -185,6 +187,7 @@ export class ChatService {
             'x-tenant': tenantId,
           },
           body: JSON.stringify({
+            model: this.aiModel,
             messages: [
               { role: 'system', content: systemPrompt },
               ...messages,
@@ -200,7 +203,11 @@ export class ChatService {
       }
 
       const data = await res.json() as any;
-      return data.choices?.[0]?.message || data.message || data;
+      // Sentinel returns { text, finishReason, usage, ... }
+      return {
+        content: data.text || data.choices?.[0]?.message?.content || null,
+        tool_calls: data.toolCalls || data.choices?.[0]?.message?.tool_calls || null,
+      };
     } catch (err) {
       this.logger.error('Sentinel AI call failed', err);
       return null;
@@ -234,14 +241,17 @@ export class ChatService {
             'Content-Type': 'application/json',
             'x-tenant': tenantId,
           },
-          body: JSON.stringify({ messages }),
+          body: JSON.stringify({ model: this.aiModel, messages }),
         },
       );
 
       if (!res.ok) return null;
 
       const data = await res.json() as any;
-      return data.choices?.[0]?.message || data.message || data;
+      return {
+        content: data.text || data.choices?.[0]?.message?.content || null,
+        tool_calls: data.toolCalls || data.choices?.[0]?.message?.tool_calls || null,
+      };
     } catch (err) {
       this.logger.error('Sentinel AI follow-up failed', err);
       return null;
