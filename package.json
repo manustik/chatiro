@@ -9,6 +9,7 @@
     "dev:bot-engine": "pnpm --filter @chatiro/bot-engine dev",
     "dev:bff-saas": "pnpm --filter @chatiro/bff-saas dev",
     "dev:dashboard": "pnpm --filter @chatiro/dashboard dev",
+    "dev:evolution": "cd docker/evolution && docker compose up -d",
     "build": "pnpm -r build",
     "build:platform": "pnpm --filter @chatiro/platform build",
     "build:bot-engine": "pnpm --filter @chatiro/bot-engine build",
