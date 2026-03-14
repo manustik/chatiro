@@ -11,6 +11,7 @@ import { EvolutionService } from '../evolution';
 export class WhatsAppService {
   private readonly logger = new Logger(WhatsAppService.name);
   private readonly platformUrl: string;
+  private readonly webhookUrl: string;
 
   // Track messageIds sent by the bot to avoid interpreting them as agent handoff
   private readonly botSentMessages = new Set<string>();
@@ -22,6 +23,7 @@ export class WhatsAppService {
     private config: ConfigService,
   ) {
     this.platformUrl = this.config.getOrThrow('PLATFORM_URL');
+    this.webhookUrl = this.config.get('PLATFORM_WEBHOOK_URL') || this.platformUrl;
   }
 
   async provisionInstance(tenantId: string): Promise<string> {
@@ -31,7 +33,7 @@ export class WhatsAppService {
     if (!tenant) throw new NotFoundException('Tenant not found');
 
     const instanceName = `saas-${tenant.slug}`;
-    const webhookUrl = `${this.platformUrl}/api/v1/whatsapp/webhook/${tenant.slug}`;
+    const webhookUrl = `${this.webhookUrl}/api/v1/whatsapp/webhook/${tenant.slug}`;
 
     this.logger.log(
       `Provisioning WhatsApp instance "${instanceName}" for tenant ${tenant.slug}`,
@@ -58,7 +60,24 @@ export class WhatsAppService {
       instanceName = await this.provisionInstance(tenantId);
     }
 
-    const qr = await this.evolution.getQrCode(instanceName);
+    let qr = await this.evolution.getQrCode(instanceName);
+
+    // If no QR returned (expired/closed), recreate the instance
+    if (!qr.base64) {
+      this.logger.warn(`No QR for "${instanceName}", recreating instance`);
+      try {
+        await this.evolution.deleteInstance(instanceName);
+      } catch {
+        // Instance might not exist anymore
+      }
+      await this.prisma.tenant.update({
+        where: { id: tenantId },
+        data: { whatsappInstanceId: null, whatsappConnected: false },
+      });
+      instanceName = await this.provisionInstance(tenantId);
+      qr = await this.evolution.getQrCode(instanceName);
+    }
+
     return { qrCode: qr.base64 };
   }
 
@@ -85,9 +104,10 @@ export class WhatsAppService {
         const info = await this.evolution.fetchInstance(
           tenant.whatsappInstanceId,
         );
-        const phone = Array.isArray(info)
-          ? info[0]?.instance?.owner
-          : info?.instance?.owner;
+        // v2.3.x returns flat array: [{ ownerJid: "5511...@s.whatsapp.net", ... }]
+        const raw = Array.isArray(info) ? info[0] : info;
+        const ownerJid = raw?.ownerJid || raw?.instance?.owner || '';
+        const phone = ownerJid.replace(/@s\.whatsapp\.net$/, '');
 
         await this.prisma.tenant.update({
           where: { id: tenantId },
