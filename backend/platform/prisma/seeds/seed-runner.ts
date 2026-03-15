@@ -1,4 +1,7 @@
-import 'dotenv/config';
+import { config } from 'dotenv';
+import { resolve } from 'path';
+
+config({ path: resolve(__dirname, '../../../../.env') });
 import { PrismaClient } from '@prisma/client';
 import * as readline from 'readline';
 import { Preset, PRESETS } from './seed.config';
@@ -9,21 +12,25 @@ import { logger } from './lib/logger';
 // CLI helpers
 // ─────────────────────────────────────────────
 
-function parseArgs(): { preset?: Preset; yes?: boolean } {
+function parseArgs(): { preset?: Preset; yes?: boolean; ownerId?: string } {
   const args = process.argv.slice(2);
   let preset: Preset | undefined;
   let yes = false;
+  let ownerId: string | undefined;
 
   for (let i = 0; i < args.length; i++) {
     if (args[i] === '--preset' && args[i + 1]) {
       preset = args[++i] as Preset;
+    }
+    if (args[i] === '--owner' && args[i + 1]) {
+      ownerId = args[++i];
     }
     if (args[i] === '--yes' || args[i] === '-y') {
       yes = true;
     }
   }
 
-  return { preset, yes };
+  return { preset, yes, ownerId };
 }
 
 function ask(question: string): Promise<string> {
@@ -63,7 +70,7 @@ async function showMenu(): Promise<Preset> {
 // ─────────────────────────────────────────────
 
 async function main() {
-  const { preset: cliPreset, yes } = parseArgs();
+  const { preset: cliPreset, yes, ownerId } = parseArgs();
 
   logger.header('Chatiro — Seed Runner');
 
@@ -104,7 +111,7 @@ async function main() {
 
     // Run
     const start = Date.now();
-    await seedDatabase(prisma, preset);
+    await seedDatabase(prisma, preset, { ownerId });
 
     // Summary
     const finalCounts = await countRecords(prisma);
