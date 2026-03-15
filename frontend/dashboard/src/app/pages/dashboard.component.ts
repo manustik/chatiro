@@ -1,87 +1,52 @@
 import { Component, inject, signal, computed, OnInit } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { LucideAngularModule, MessageSquare, Wifi, WifiOff, Bot, CreditCard, ArrowUpRight, TrendingUp, Phone } from 'lucide-angular';
+import { LucideAngularModule, MessageSquare, Wifi, WifiOff, Bot, CreditCard, ArrowUpRight, TrendingUp, Phone, FileText, Plus } from 'lucide-angular';
 import { ApiService } from '../core/services/api.service';
 
 @Component({
   selector: 'app-dashboard',
   imports: [RouterLink, LucideAngularModule],
   template: `
-    @if (tenant(); as t) {
+    @if (tenants().length) {
       <div class="dashboard">
         <div class="header">
           <div>
             <h1>Bienvenido de nuevo</h1>
-            <p class="subtitle">{{ t.name }} — {{ t.botName || 'Bot sin configurar' }}</p>
+            <p class="subtitle">Resumen de tu cuenta</p>
           </div>
-          <div class="plan-badge">{{ t.plan.replace('_', ' ') }}</div>
+          <div class="plan-badge">{{ tenants()[0].plan.replace('_', ' ') }}</div>
         </div>
 
+        <!-- Account-level stats -->
         <div class="stats-grid">
-          <!-- WhatsApp Status -->
-          <div class="glass-card stat-card" [class.connected]="t.whatsappConnected">
-            <div class="stat-icon" [class.success]="t.whatsappConnected" [class.warning]="!t.whatsappConnected">
-              @if (t.whatsappConnected) {
-                <lucide-icon [img]="WifiIcon" [size]="22"></lucide-icon>
-              } @else {
-                <lucide-icon [img]="WifiOffIcon" [size]="22"></lucide-icon>
-              }
-            </div>
-            <div class="stat-body">
-              <span class="stat-label">WhatsApp</span>
-              <span class="stat-value">
-                @if (t.whatsappConnected) {
-                  Conectado
-                } @else {
-                  Desconectado
-                }
-              </span>
-              @if (t.whatsappConnected && t.whatsappPhoneNumber) {
-                <span class="stat-detail">
-                  <lucide-icon [img]="PhoneIcon" [size]="14"></lucide-icon>
-                  {{ t.whatsappPhoneNumber }}
-                </span>
-              } @else {
-                <a routerLink="/whatsapp" class="stat-link">
-                  Conectar ahora
-                  <lucide-icon [img]="ArrowIcon" [size]="14"></lucide-icon>
-                </a>
-              }
-            </div>
-          </div>
-
-          <!-- Messages -->
+          <!-- Messages (pool across all bots) -->
           <div class="glass-card stat-card">
             <div class="stat-icon accent">
               <lucide-icon [img]="MessageIcon" [size]="22"></lucide-icon>
             </div>
             <div class="stat-body">
               <span class="stat-label">Mensajes del mes</span>
-              <span class="stat-value">{{ t.messagesUsed.toLocaleString() }}</span>
+              <span class="stat-value">{{ totalMessagesUsed().toLocaleString() }}</span>
               <div class="progress-container">
                 <div class="progress-bar">
                   <div class="progress-fill" [style.width.%]="messagePercent()"></div>
                 </div>
-                <span class="progress-text">{{ messagePercent() }}% de {{ t.messagesPerMonth.toLocaleString() }}</span>
+                <span class="progress-text">{{ messagePercent() }}% de {{ messagesPerMonth().toLocaleString() }}</span>
               </div>
             </div>
           </div>
 
-          <!-- Bot Config -->
+          <!-- Bots count -->
           <div class="glass-card stat-card">
             <div class="stat-icon accent">
               <lucide-icon [img]="BotIcon" [size]="22"></lucide-icon>
             </div>
             <div class="stat-body">
-              <span class="stat-label">Bot</span>
-              <span class="stat-value">{{ t.botName || 'Sin configurar' }}</span>
-              @if (t.sector) {
-                <span class="stat-detail">{{ t.sector }}</span>
-              }
-              <a routerLink="/bot-config" class="stat-link">
-                Configurar
-                <lucide-icon [img]="ArrowIcon" [size]="14"></lucide-icon>
-              </a>
+              <span class="stat-label">Chatbots activos</span>
+              <span class="stat-value">{{ tenants().length }}</span>
+              <span class="stat-detail">
+                {{ connectedCount() }} conectados a WhatsApp
+              </span>
             </div>
           </div>
 
@@ -92,12 +57,75 @@ import { ApiService } from '../core/services/api.service';
             </div>
             <div class="stat-body">
               <span class="stat-label">Plan actual</span>
-              <span class="stat-value">{{ t.plan.replace('_', ' ') }}</span>
+              <span class="stat-value">{{ tenants()[0].plan.replace('_', ' ') }}</span>
               <span class="stat-detail">
                 <lucide-icon [img]="TrendingIcon" [size]="14"></lucide-icon>
-                {{ t.messagesPerMonth.toLocaleString() }} msg/mes
+                {{ messagesPerMonth().toLocaleString() }} msg/mes
               </span>
             </div>
+          </div>
+        </div>
+
+        <!-- Bots list -->
+        <div class="section">
+          <div class="section-header">
+            <h2>Tus chatbots</h2>
+            <a routerLink="/bot-config" class="btn-outline-sm">
+              <lucide-icon [img]="PlusIcon" [size]="14"></lucide-icon>
+              Nuevo bot
+            </a>
+          </div>
+
+          <div class="bots-grid">
+            @for (t of tenants(); track t.id) {
+              <div class="glass-card bot-card">
+                <div class="bot-card-header">
+                  <div class="bot-avatar" [class.connected]="t.whatsappConnected">
+                    <lucide-icon [img]="BotIcon" [size]="22"></lucide-icon>
+                  </div>
+                  <div class="bot-info">
+                    <span class="bot-name">{{ t.botName || t.name }}</span>
+                    @if (t.sector) {
+                      <span class="bot-sector">{{ t.sector }}</span>
+                    }
+                  </div>
+                  <div class="bot-status" [class.online]="t.whatsappConnected">
+                    <span class="status-dot"></span>
+                    {{ t.whatsappConnected ? 'Online' : 'Offline' }}
+                  </div>
+                </div>
+
+                <div class="bot-card-stats">
+                  <div class="bot-stat">
+                    <lucide-icon [img]="MessageIcon" [size]="14"></lucide-icon>
+                    <span>{{ t.messagesUsed?.toLocaleString() || 0 }} mensajes</span>
+                  </div>
+                  @if (t.whatsappConnected && t.whatsappPhoneNumber) {
+                    <div class="bot-stat">
+                      <lucide-icon [img]="PhoneIcon" [size]="14"></lucide-icon>
+                      <span>{{ t.whatsappPhoneNumber }}</span>
+                    </div>
+                  }
+                  <div class="bot-stat">
+                    <lucide-icon [img]="FileIcon" [size]="14"></lucide-icon>
+                    <span>{{ t.knowledgeDocsCount || 0 }} documentos</span>
+                  </div>
+                </div>
+
+                <div class="bot-card-actions">
+                  <a routerLink="/bot-config" [queryParams]="{ bot: t.id }" class="card-link">
+                    Configurar
+                    <lucide-icon [img]="ArrowIcon" [size]="14"></lucide-icon>
+                  </a>
+                  @if (!t.whatsappConnected) {
+                    <a routerLink="/whatsapp" [queryParams]="{ bot: t.id }" class="card-link">
+                      Conectar WhatsApp
+                      <lucide-icon [img]="ArrowIcon" [size]="14"></lucide-icon>
+                    </a>
+                  }
+                </div>
+              </div>
+            }
           </div>
         </div>
       </div>
@@ -115,7 +143,7 @@ import { ApiService } from '../core/services/api.service';
   `,
   styles: `
     .dashboard {
-      max-width: 1200px;
+      width: 100%;
     }
 
     .header {
@@ -130,6 +158,13 @@ import { ApiService } from '../core/services/api.service';
       font-size: 28px;
       font-weight: 800;
       letter-spacing: -0.5px;
+    }
+
+    h2 {
+      margin: 0;
+      font-size: 18px;
+      font-weight: 700;
+      letter-spacing: -0.3px;
     }
 
     .subtitle {
@@ -152,18 +187,20 @@ import { ApiService } from '../core/services/api.service';
 
     .stats-grid {
       display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+      grid-template-columns: repeat(3, 1fr);
       gap: 20px;
+    }
+
+    @media (max-width: 900px) {
+      .stats-grid {
+        grid-template-columns: 1fr;
+      }
     }
 
     .stat-card {
       padding: 24px;
       display: flex;
       gap: 16px;
-
-      &.connected {
-        border-color: rgba(0, 210, 160, 0.2);
-      }
     }
 
     .stat-icon {
@@ -175,14 +212,6 @@ import { ApiService } from '../core/services/api.service';
       justify-content: center;
       flex-shrink: 0;
 
-      &.success {
-        background: var(--success-glow);
-        color: var(--success);
-      }
-      &.warning {
-        background: var(--warning-glow);
-        color: var(--warning);
-      }
       &.accent {
         background: var(--accent-glow);
         color: var(--accent-light);
@@ -194,6 +223,7 @@ import { ApiService } from '../core/services/api.service';
       flex-direction: column;
       gap: 2px;
       min-width: 0;
+      flex: 1;
     }
 
     .stat-label {
@@ -219,22 +249,6 @@ import { ApiService } from '../core/services/api.service';
       margin-top: 2px;
     }
 
-    .stat-link {
-      display: inline-flex;
-      align-items: center;
-      gap: 4px;
-      font-size: 13px;
-      font-weight: 600;
-      color: var(--accent-light);
-      text-decoration: none;
-      margin-top: 4px;
-      transition: gap 0.2s ease;
-
-      &:hover {
-        gap: 8px;
-      }
-    }
-
     .progress-container {
       margin-top: 6px;
     }
@@ -257,6 +271,161 @@ import { ApiService } from '../core/services/api.service';
       font-size: 12px;
       color: var(--text-muted);
       margin-top: 4px;
+    }
+
+    /* Section */
+    .section {
+      margin-top: 40px;
+    }
+
+    .section-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 20px;
+    }
+
+    .btn-outline-sm {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 8px 16px;
+      border: 1px solid var(--border-glass);
+      border-radius: var(--radius-sm);
+      background: transparent;
+      color: var(--text-secondary);
+      font-family: var(--font);
+      font-size: 13px;
+      font-weight: 600;
+      text-decoration: none;
+      transition: all 0.2s ease;
+
+      &:hover {
+        border-color: var(--accent);
+        color: var(--accent-light);
+        background: var(--accent-glow);
+      }
+    }
+
+    /* Bots grid */
+    .bots-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(340px, 1fr));
+      gap: 20px;
+    }
+
+    .bot-card {
+      padding: 24px;
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+    }
+
+    .bot-card-header {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+    }
+
+    .bot-avatar {
+      width: 48px;
+      height: 48px;
+      border-radius: 14px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: rgba(255, 255, 255, 0.06);
+      color: var(--text-muted);
+      flex-shrink: 0;
+      transition: all 0.2s ease;
+
+      &.connected {
+        background: var(--success-glow);
+        color: var(--success);
+      }
+    }
+
+    .bot-info {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .bot-name {
+      display: block;
+      font-size: 16px;
+      font-weight: 700;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .bot-sector {
+      display: block;
+      font-size: 13px;
+      color: var(--text-muted);
+      margin-top: 2px;
+    }
+
+    .bot-status {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-muted);
+      flex-shrink: 0;
+
+      &.online {
+        color: var(--success);
+      }
+    }
+
+    .status-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--text-muted);
+
+      .online & {
+        background: var(--success);
+        box-shadow: 0 0 8px var(--success-glow);
+      }
+    }
+
+    .bot-card-stats {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 16px;
+    }
+
+    .bot-stat {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 13px;
+      color: var(--text-secondary);
+    }
+
+    .bot-card-actions {
+      display: flex;
+      gap: 16px;
+      padding-top: 4px;
+      border-top: 1px solid var(--border-glass);
+    }
+
+    .card-link {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--accent-light);
+      text-decoration: none;
+      transition: gap 0.2s ease;
+
+      &:hover {
+        gap: 8px;
+      }
     }
 
     .loading-state {
@@ -310,19 +479,32 @@ import { ApiService } from '../core/services/api.service';
 })
 export class DashboardComponent implements OnInit {
   private api = inject(ApiService);
-  tenant = signal<any>(null);
+  tenants = signal<any[]>([]);
   loading = signal(true);
 
+  totalMessagesUsed = computed(() =>
+    this.tenants().reduce((sum, t) => sum + (t.messagesUsed || 0), 0),
+  );
+
+  messagesPerMonth = computed(() =>
+    this.tenants()[0]?.messagesPerMonth || 0,
+  );
+
   messagePercent = computed(() => {
-    const t = this.tenant();
-    if (!t) return 0;
-    return Math.min(100, Math.round((t.messagesUsed / t.messagesPerMonth) * 100));
+    const limit = this.messagesPerMonth();
+    if (!limit) return 0;
+    return Math.min(100, Math.round((this.totalMessagesUsed() / limit) * 100));
   });
+
+  connectedCount = computed(() =>
+    this.tenants().filter((t) => t.whatsappConnected).length,
+  );
 
   ngOnInit() {
     this.api.getMyTenant().subscribe({
       next: (res) => {
-        this.tenant.set(res.tenant);
+        const tenants = res.tenants || (res.tenant ? [res.tenant] : []);
+        this.tenants.set(tenants);
         this.loading.set(false);
       },
       error: () => this.loading.set(false),
@@ -337,4 +519,6 @@ export class DashboardComponent implements OnInit {
   ArrowIcon = ArrowUpRight;
   TrendingIcon = TrendingUp;
   PhoneIcon = Phone;
+  FileIcon = FileText;
+  PlusIcon = Plus;
 }

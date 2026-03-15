@@ -1,10 +1,11 @@
-import { Component, inject, signal, OnInit } from '@angular/core';
+import { Component, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { MatSnackBar, MatSnackBarModule } from '@angular/material/snack-bar';
-import { LucideAngularModule, Save, Loader2, Upload, Trash2, FileText } from 'lucide-angular';
+import { LucideAngularModule, Save, Upload, Trash2, FileText, Search } from 'lucide-angular';
 import { ApiService } from '../core/services/api.service';
+import { BotSwitcherComponent } from '../core/components/bot-switcher.component';
 
 interface KnowledgeDoc {
   id: string;
@@ -17,122 +18,190 @@ interface KnowledgeDoc {
   createdAt: string;
 }
 
+interface SearchResult {
+  content: string;
+  similarity: number;
+}
+
 @Component({
   selector: 'app-bot-config',
-  imports: [FormsModule, MatFormFieldModule, MatInputModule, MatSnackBarModule, LucideAngularModule],
+  imports: [FormsModule, MatFormFieldModule, MatInputModule, MatSnackBarModule, LucideAngularModule, BotSwitcherComponent],
   template: `
     <div class="page">
-      <h1>Configurar Bot</h1>
-      <p class="subtitle">Personaliza como se comporta tu asistente virtual</p>
+      <div class="page-header">
+        <div>
+          <h1>Configurar Bot</h1>
+          <p class="subtitle">Personaliza como se comporta tu asistente virtual</p>
+        </div>
+        <app-bot-switcher (botChanged)="onBotChanged($event)"></app-bot-switcher>
+      </div>
 
       @if (tenant()) {
-        <div class="glass-card config-card">
-          <form (ngSubmit)="save()">
-            <div class="form-group">
-              <label>Nombre del bot</label>
-              <input type="text" [(ngModel)]="config.botName" name="botName" class="input"
-                placeholder="Ej: Asistente de Mi Tienda">
+        <div class="two-col">
+          <!-- Left: Bot Config -->
+          <div class="col">
+            <h2 class="section-title">Perfil del bot</h2>
+            <div class="glass-card config-card">
+              <form (ngSubmit)="save()">
+                <div class="form-group">
+                  <label>Nombre del bot</label>
+                  <input type="text" [(ngModel)]="config.botName" name="botName" class="input"
+                    placeholder="Ej: Asistente de Mi Tienda">
+                </div>
+                <div class="form-group">
+                  <label>Mensaje de bienvenida</label>
+                  <textarea [(ngModel)]="config.welcomeMessage" name="welcomeMessage" class="input textarea" rows="3"
+                    placeholder="Ej: Hola! Soy el asistente virtual. En que puedo ayudarte?"></textarea>
+                </div>
+                <div class="form-group">
+                  <label>Descripcion del negocio</label>
+                  <textarea [(ngModel)]="config.businessDescription" name="businessDescription" class="input textarea" rows="3"
+                    placeholder="Describe tu negocio para que el bot entienda el contexto..."></textarea>
+                </div>
+                <div class="form-group">
+                  <label>Sector</label>
+                  <input type="text" [(ngModel)]="config.sector" name="sector" class="input"
+                    placeholder="Ej: Restaurante, Clinica, Tienda online...">
+                </div>
+                <button type="submit" class="btn-primary" [disabled]="saving()">
+                  @if (saving()) {
+                    <div class="btn-spinner"></div>
+                    Guardando...
+                  } @else {
+                    <lucide-icon [img]="SaveIcon" [size]="16"></lucide-icon>
+                    Guardar configuracion
+                  }
+                </button>
+              </form>
             </div>
-            <div class="form-group">
-              <label>Mensaje de bienvenida</label>
-              <textarea [(ngModel)]="config.welcomeMessage" name="welcomeMessage" class="input textarea" rows="3"
-                placeholder="Ej: Hola! Soy el asistente virtual. En que puedo ayudarte?"></textarea>
-            </div>
-            <div class="form-group">
-              <label>Descripcion del negocio</label>
-              <textarea [(ngModel)]="config.businessDescription" name="businessDescription" class="input textarea" rows="3"
-                placeholder="Describe tu negocio para que el bot entienda el contexto..."></textarea>
-            </div>
-            <div class="form-group">
-              <label>Sector</label>
-              <input type="text" [(ngModel)]="config.sector" name="sector" class="input"
-                placeholder="Ej: Restaurante, Clinica, Tienda online...">
-            </div>
-            <div class="form-group">
-              <label>Informacion rapida (FAQ)</label>
-              <textarea [(ngModel)]="config.faqContent" name="faqContent" class="input textarea" rows="6"
-                placeholder="Escribe aqui informacion basica que el bot usara para responder preguntas..."></textarea>
-              <span class="hint">Texto libre que se inyecta directamente al bot. Para documentos extensos, usa la seccion de abajo.</span>
-            </div>
-            <button type="submit" class="btn-primary" [disabled]="saving()">
-              @if (saving()) {
-                <div class="btn-spinner"></div>
-                Guardando...
-              } @else {
-                <lucide-icon [img]="SaveIcon" [size]="16"></lucide-icon>
-                Guardar configuracion
-              }
-            </button>
-          </form>
-        </div>
-
-        <!-- Knowledge Base -->
-        <h2 class="section-title">Base de conocimiento</h2>
-        <p class="subtitle">Sube documentos para que el bot los use como referencia al responder</p>
-
-        <div class="glass-card config-card">
-          <!-- Upload zone -->
-          <div
-            class="upload-zone"
-            [class.drag-over]="isDragOver()"
-            (dragover)="onDragOver($event)"
-            (dragleave)="isDragOver.set(false)"
-            (drop)="onDrop($event)"
-            (click)="fileInput.click()"
-          >
-            <input
-              #fileInput
-              type="file"
-              accept=".pdf,.txt,.md"
-              (change)="onFileSelected($event)"
-              hidden
-            >
-            @if (uploading()) {
-              <div class="btn-spinner upload-spinner"></div>
-              <span>Subiendo documento...</span>
-            } @else {
-              <lucide-icon [img]="UploadIcon" [size]="24"></lucide-icon>
-              <span>Arrastra un archivo o haz clic para seleccionar</span>
-              <span class="hint">PDF, TXT o MD — maximo 10 MB</span>
-            }
           </div>
 
-          <!-- Documents list -->
-          @if (documents().length) {
-            <div class="docs-list">
-              @for (doc of documents(); track doc.id) {
-                <div class="doc-item">
-                  <div class="doc-icon">
-                    <lucide-icon [img]="FileIcon" [size]="18"></lucide-icon>
-                  </div>
-                  <div class="doc-info">
-                    <span class="doc-name">{{ doc.fileName }}</span>
-                    <span class="doc-meta">
-                      {{ formatSize(doc.fileSize) }}
-                      @if (doc.status === 'ready') {
-                        · {{ doc.chunksCount }} fragmentos
-                      }
-                    </span>
-                  </div>
-                  <div class="doc-status">
-                    @if (doc.status === 'processing') {
-                      <span class="status-badge processing">Procesando...</span>
-                    } @else if (doc.status === 'ready') {
-                      <span class="status-badge ready">Listo</span>
-                    } @else if (doc.status === 'error') {
-                      <span class="status-badge error" [title]="doc.errorMsg || ''">Error</span>
-                    }
-                  </div>
-                  <button class="btn-icon" (click)="deleteDoc(doc.id)" title="Eliminar documento">
-                    <lucide-icon [img]="TrashIcon" [size]="16"></lucide-icon>
-                  </button>
+          <!-- Right: Knowledge Base -->
+          <div class="col">
+            <h2 class="section-title">Base de conocimiento</h2>
+            <div class="glass-card config-card">
+              <!-- Upload zone -->
+              <div
+                class="upload-zone"
+                [class.drag-over]="isDragOver()"
+                (dragover)="onDragOver($event)"
+                (dragleave)="isDragOver.set(false)"
+                (drop)="onDrop($event)"
+                (click)="fileInput.click()"
+              >
+                <input
+                  #fileInput
+                  type="file"
+                  accept=".pdf,.txt,.md"
+                  (change)="onFileSelected($event)"
+                  hidden
+                >
+                @if (uploading()) {
+                  <div class="btn-spinner upload-spinner"></div>
+                  <span>Subiendo documento...</span>
+                } @else {
+                  <lucide-icon [img]="UploadIcon" [size]="24"></lucide-icon>
+                  <span>Arrastra un archivo o haz clic para seleccionar</span>
+                  <span class="hint">PDF, TXT o MD — maximo 10 MB</span>
+                }
+              </div>
+
+              <!-- Documents list -->
+              @if (documents().length) {
+                <div class="docs-list">
+                  @for (doc of documents(); track doc.id) {
+                    <div class="doc-item">
+                      <div class="doc-icon">
+                        <lucide-icon [img]="FileIcon" [size]="18"></lucide-icon>
+                      </div>
+                      <div class="doc-info">
+                        <span class="doc-name">{{ doc.fileName }}</span>
+                        <span class="doc-meta">
+                          {{ formatSize(doc.fileSize) }}
+                          @if (doc.status === 'ready') {
+                            · {{ doc.chunksCount }} fragmentos indexados
+                          }
+                        </span>
+                      </div>
+                      <div class="doc-status">
+                        @if (doc.status === 'processing') {
+                          <div class="status-processing">
+                            <div class="mini-spinner"></div>
+                            <span class="status-badge processing">Procesando...</span>
+                          </div>
+                        } @else if (doc.status === 'ready') {
+                          <span class="status-badge ready">Indexado</span>
+                        } @else if (doc.status === 'error') {
+                          <span class="status-badge error" [title]="doc.errorMsg || ''">Error</span>
+                        }
+                      </div>
+                      <button class="btn-icon" (click)="deleteDoc(doc.id)" title="Eliminar documento">
+                        <lucide-icon [img]="TrashIcon" [size]="16"></lucide-icon>
+                      </button>
+                    </div>
+                  }
                 </div>
+              } @else if (!uploading()) {
+                <p class="empty-state">Aun no has subido documentos.</p>
               }
             </div>
-          } @else if (!uploading()) {
-            <p class="empty-state">Aun no has subido documentos.</p>
-          }
+          </div>
         </div>
+
+        <!-- Test Search (full width) -->
+        @if (documents().length) {
+          <div class="full-width-section">
+            <h2 class="section-title">Probar busqueda</h2>
+            <p class="subtitle">Escribe una pregunta como lo haria un cliente para verificar que el bot encuentra la respuesta. Cada busqueda consume 1 mensaje.</p>
+
+            <div class="glass-card config-card">
+              <div class="search-box">
+                <input
+                  type="text"
+                  class="input"
+                  [(ngModel)]="searchQuery"
+                  placeholder="Ej: cuanto cuesta el plan starter?"
+                  (keydown.enter)="testSearch()"
+                >
+                <button
+                  class="btn-primary btn-search"
+                  (click)="testSearch()"
+                  [disabled]="searching() || !searchQuery.trim()"
+                >
+                  @if (searching()) {
+                    <div class="btn-spinner"></div>
+                  } @else {
+                    <lucide-icon [img]="SearchIcon" [size]="16"></lucide-icon>
+                  }
+                  Buscar
+                </button>
+              </div>
+
+              @if (searchResults().length) {
+                <div class="search-results">
+                  <label>Fragmentos encontrados ({{ searchResults().length }})</label>
+                  <div class="results-grid">
+                    @for (result of searchResults(); track $index) {
+                      <div class="result-item">
+                        <div class="result-header">
+                          <span class="result-rank">#{{ $index + 1 }}</span>
+                          <span class="result-similarity" [class]="getSimilarityClass(result.similarity)">
+                            {{ (result.similarity * 100).toFixed(0) }}% relevancia
+                          </span>
+                        </div>
+                        <p class="result-content">{{ truncateContent(result.content) }}</p>
+                      </div>
+                    }
+                  </div>
+                </div>
+              }
+
+              @if (searchEmpty()) {
+                <p class="empty-state">No se encontraron resultados para esa busqueda.</p>
+              }
+            </div>
+          </div>
+        }
       } @else {
         <div class="loading-state">
           <div class="loading-spinner"></div>
@@ -142,7 +211,14 @@ interface KnowledgeDoc {
     </div>
   `,
   styles: `
-    .page { max-width: 640px; }
+    .page { width: 100%; }
+
+    .page-header {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      margin-bottom: 24px;
+    }
 
     h1 {
       margin: 0;
@@ -152,8 +228,8 @@ interface KnowledgeDoc {
     }
 
     h2.section-title {
-      margin: 40px 0 0;
-      font-size: 22px;
+      margin: 0 0 16px;
+      font-size: 18px;
       font-weight: 700;
       letter-spacing: -0.3px;
     }
@@ -164,8 +240,25 @@ interface KnowledgeDoc {
       font-size: 15px;
     }
 
+    .two-col {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 32px;
+      align-items: start;
+    }
+
+    @media (max-width: 900px) {
+      .two-col {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .full-width-section {
+      margin-top: 32px;
+    }
+
     .config-card {
-      padding: 32px;
+      padding: 28px;
     }
 
     .form-group {
@@ -326,12 +419,26 @@ interface KnowledgeDoc {
       margin-top: 2px;
     }
 
+    .status-processing {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .mini-spinner {
+      width: 12px;
+      height: 12px;
+      border: 2px solid rgba(234, 179, 8, 0.3);
+      border-top-color: #eab308;
+      border-radius: 50%;
+      animation: spin 0.8s linear infinite;
+    }
+
     .status-badge {
       font-size: 11px;
       font-weight: 600;
       padding: 3px 8px;
       border-radius: 10px;
-      text-transform: uppercase;
       letter-spacing: 0.3px;
       white-space: nowrap;
 
@@ -378,6 +485,82 @@ interface KnowledgeDoc {
       margin-top: 16px;
     }
 
+    /* Search */
+    .search-box {
+      display: flex;
+      gap: 8px;
+      align-items: stretch;
+
+      .input {
+        flex: 1;
+      }
+
+      .btn-search {
+        margin-top: 0;
+        white-space: nowrap;
+        flex-shrink: 0;
+      }
+    }
+
+    .search-results {
+      margin-top: 24px;
+    }
+
+    .results-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(400px, 1fr));
+      gap: 12px;
+      margin-top: 12px;
+    }
+
+    .result-item {
+      padding: 16px;
+      border: 1px solid var(--border-glass);
+      border-radius: var(--radius-sm);
+      background: rgba(255, 255, 255, 0.02);
+    }
+
+    .result-header {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 8px;
+    }
+
+    .result-rank {
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--text-muted);
+    }
+
+    .result-similarity {
+      font-size: 11px;
+      font-weight: 600;
+      padding: 2px 8px;
+      border-radius: 10px;
+
+      &.high {
+        background: rgba(34, 197, 94, 0.15);
+        color: #22c55e;
+      }
+      &.medium {
+        background: rgba(234, 179, 8, 0.15);
+        color: #eab308;
+      }
+      &.low {
+        background: rgba(239, 68, 68, 0.15);
+        color: #ef4444;
+      }
+    }
+
+    .result-content {
+      font-size: 13px;
+      line-height: 1.6;
+      color: var(--text-secondary);
+      margin: 0;
+      white-space: pre-wrap;
+    }
+
     .loading-state {
       display: flex;
       flex-direction: column;
@@ -402,7 +585,7 @@ interface KnowledgeDoc {
     }
   `,
 })
-export class BotConfigComponent implements OnInit {
+export class BotConfigComponent {
   private api = inject(ApiService);
   private snack = inject(MatSnackBar);
 
@@ -411,34 +594,39 @@ export class BotConfigComponent implements OnInit {
   uploading = signal(false);
   isDragOver = signal(false);
   documents = signal<KnowledgeDoc[]>([]);
+  searching = signal(false);
+  searchResults = signal<SearchResult[]>([]);
+  searchEmpty = signal(false);
 
   SaveIcon = Save;
   UploadIcon = Upload;
   TrashIcon = Trash2;
   FileIcon = FileText;
+  SearchIcon = Search;
+
+  searchQuery = '';
 
   config = {
     botName: '',
     welcomeMessage: '',
     businessDescription: '',
     sector: '',
-    faqContent: '',
   };
 
-  ngOnInit() {
-    this.api.getMyTenant().subscribe({
-      next: (res) => {
-        this.tenant.set(res.tenant);
-        if (res.tenant) {
-          this.config.botName = res.tenant.botName || '';
-          this.config.welcomeMessage = res.tenant.welcomeMessage || '';
-          this.config.businessDescription = res.tenant.businessDescription || '';
-          this.config.sector = res.tenant.sector || '';
-          this.config.faqContent = res.tenant.faqContent || '';
-          this.loadDocuments();
-        }
-      },
-    });
+  onBotChanged(t: any) {
+    this.loadTenantConfig(t);
+  }
+
+  private loadTenantConfig(t: any) {
+    this.tenant.set(t);
+    this.config.botName = t.botName || '';
+    this.config.welcomeMessage = t.welcomeMessage || '';
+    this.config.businessDescription = t.businessDescription || '';
+    this.config.sector = t.sector || '';
+    this.searchResults.set([]);
+    this.searchEmpty.set(false);
+    this.searchQuery = '';
+    this.loadDocuments();
   }
 
   save() {
@@ -453,14 +641,16 @@ export class BotConfigComponent implements OnInit {
       },
       error: () => {
         this.saving.set(false);
-        this.snack.open('Error al guardar', 'OK', { duration: 3000 });
+        this.snack.open('Error al guardar', 'OK', { duration: 3000, panelClass: 'snack-error' });
       },
     });
   }
 
   // Knowledge Base
   loadDocuments() {
-    this.api.getKnowledgeDocs().subscribe({
+    const t = this.tenant();
+    if (!t) return;
+    this.api.getKnowledgeDocs(t.id).subscribe({
       next: (res) => this.documents.set(res.documents),
     });
   }
@@ -491,33 +681,77 @@ export class BotConfigComponent implements OnInit {
       return;
     }
 
+    const t = this.tenant();
+    if (!t) return;
     this.uploading.set(true);
-    this.api.uploadKnowledgeDoc(file).subscribe({
+    this.api.uploadKnowledgeDoc(t.id, file).subscribe({
       next: () => {
         this.uploading.set(false);
         this.snack.open('Documento subido — procesando...', 'OK', { duration: 3000 });
         this.loadDocuments();
-        // Poll for status update after a few seconds
         setTimeout(() => this.loadDocuments(), 5000);
         setTimeout(() => this.loadDocuments(), 15000);
       },
       error: () => {
         this.uploading.set(false);
-        this.snack.open('Error al subir documento', 'OK', { duration: 3000 });
+        this.snack.open('Error al subir documento', 'OK', { duration: 3000, panelClass: 'snack-error' });
       },
     });
   }
 
   deleteDoc(docId: string) {
-    this.api.deleteKnowledgeDoc(docId).subscribe({
+    const t = this.tenant();
+    if (!t) return;
+    this.api.deleteKnowledgeDoc(t.id, docId).subscribe({
       next: () => {
         this.documents.update((docs) => docs.filter((d) => d.id !== docId));
         this.snack.open('Documento eliminado', 'OK', { duration: 3000 });
       },
       error: () => {
-        this.snack.open('Error al eliminar', 'OK', { duration: 3000 });
+        this.snack.open('Error al eliminar', 'OK', { duration: 3000, panelClass: 'snack-error' });
       },
     });
+  }
+
+  // Test Search
+  testSearch() {
+    const query = this.searchQuery.trim();
+    if (!query) return;
+
+    this.searching.set(true);
+    this.searchResults.set([]);
+    this.searchEmpty.set(false);
+
+    const t = this.tenant();
+    if (!t) return;
+    this.api.testKnowledgeSearch(t.id, query).subscribe({
+      next: (res) => {
+        this.searching.set(false);
+        if (res.chunks?.length) {
+          this.searchResults.set(res.chunks);
+        } else {
+          this.searchEmpty.set(true);
+        }
+      },
+      error: (err) => {
+        this.searching.set(false);
+        const errMsg = err.error?.message || '';
+        const msg = errMsg.includes('Too many')
+          ? 'Demasiadas busquedas. Espera un momento.'
+          : 'Error al buscar';
+        this.snack.open(msg, 'OK', { duration: 3000, panelClass: 'snack-error' });
+      },
+    });
+  }
+
+  getSimilarityClass(similarity: number): string {
+    if (similarity >= 0.5) return 'high';
+    if (similarity >= 0.3) return 'medium';
+    return 'low';
+  }
+
+  truncateContent(content: string): string {
+    return content.length > 500 ? content.slice(0, 500) + '...' : content;
   }
 
   formatSize(bytes: number): string {

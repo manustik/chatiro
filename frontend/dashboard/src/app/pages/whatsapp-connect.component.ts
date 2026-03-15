@@ -1,14 +1,20 @@
-import { Component, inject, signal, OnInit, OnDestroy } from '@angular/core';
-import { LucideAngularModule, Wifi, WifiOff, AlertCircle, QrCode, Phone, RefreshCw, Loader2 } from 'lucide-angular';
+import { Component, inject, signal, OnDestroy } from '@angular/core';
+import { LucideAngularModule, Wifi, WifiOff, AlertCircle, QrCode, Phone, RefreshCw } from 'lucide-angular';
 import { ApiService } from '../core/services/api.service';
+import { BotSwitcherComponent } from '../core/components/bot-switcher.component';
 
 @Component({
   selector: 'app-whatsapp-connect',
-  imports: [LucideAngularModule],
+  imports: [LucideAngularModule, BotSwitcherComponent],
   template: `
     <div class="page">
-      <h1>WhatsApp</h1>
-      <p class="subtitle">Conecta tu numero de WhatsApp para activar el bot</p>
+      <div class="page-header">
+        <div>
+          <h1>WhatsApp</h1>
+          <p class="subtitle">Conecta tu numero de WhatsApp para activar el bot</p>
+        </div>
+        <app-bot-switcher (botChanged)="onBotChanged($event)"></app-bot-switcher>
+      </div>
 
       <div class="glass-card connect-card">
         @switch (status()) {
@@ -93,6 +99,13 @@ import { ApiService } from '../core/services/api.service';
   styles: `
     .page { max-width: 600px; }
 
+    .page-header {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      margin-bottom: 24px;
+    }
+
     h1 {
       margin: 0;
       font-size: 28px;
@@ -101,7 +114,7 @@ import { ApiService } from '../core/services/api.service';
     }
 
     .subtitle {
-      margin: 6px 0 32px;
+      margin: 6px 0 0;
       color: var(--text-secondary);
       font-size: 15px;
     }
@@ -268,10 +281,11 @@ import { ApiService } from '../core/services/api.service';
     }
   `,
 })
-export class WhatsappConnectComponent implements OnInit, OnDestroy {
+export class WhatsappConnectComponent implements OnDestroy {
   private api = inject(ApiService);
   private pollTimer: any;
 
+  selectedTenantId = signal<string | null>(null);
   status = signal<'loading' | 'connected' | 'disconnected' | 'qr' | 'error'>('loading');
   qrCode = signal('');
   phoneNumber = signal('');
@@ -285,17 +299,25 @@ export class WhatsappConnectComponent implements OnInit, OnDestroy {
   PhoneIcon = Phone;
   RefreshIcon = RefreshCw;
 
-  ngOnInit() {
-    this.checkStatus();
-  }
-
   ngOnDestroy() {
     clearInterval(this.pollTimer);
   }
 
+  onBotChanged(t: any) {
+    clearInterval(this.pollTimer);
+    this.selectedTenantId.set(t.id);
+    this.checkStatus();
+  }
+
+  private getTenantId(): string | null {
+    return this.selectedTenantId();
+  }
+
   checkStatus() {
+    const tid = this.getTenantId();
+    if (!tid) return;
     this.status.set('loading');
-    this.api.getWhatsAppStatus().subscribe({
+    this.api.getWhatsAppStatus(tid).subscribe({
       next: (res) => {
         if (res.status === 'connected') {
           this.status.set('connected');
@@ -313,9 +335,11 @@ export class WhatsappConnectComponent implements OnInit, OnDestroy {
   }
 
   loadQr() {
+    const tid = this.getTenantId();
+    if (!tid) return;
     this.status.set('qr');
     this.qrCode.set('');
-    this.api.getWhatsAppQr().subscribe({
+    this.api.getWhatsAppQr(tid).subscribe({
       next: (res) => {
         this.qrCode.set(res.qrCode);
         this.startPolling();
@@ -328,8 +352,10 @@ export class WhatsappConnectComponent implements OnInit, OnDestroy {
   }
 
   changeNumber() {
+    const tid = this.getTenantId();
+    if (!tid) return;
     this.disconnecting.set(true);
-    this.api.disconnectWhatsApp().subscribe({
+    this.api.disconnectWhatsApp(tid).subscribe({
       next: () => {
         this.disconnecting.set(false);
         this.phoneNumber.set('');
@@ -344,9 +370,11 @@ export class WhatsappConnectComponent implements OnInit, OnDestroy {
   }
 
   private startPolling() {
+    const tid = this.getTenantId();
+    if (!tid) return;
     clearInterval(this.pollTimer);
     this.pollTimer = setInterval(() => {
-      this.api.getWhatsAppStatus().subscribe({
+      this.api.getWhatsAppStatus(tid).subscribe({
         next: (res) => {
           if (res.status === 'connected') {
             this.status.set('connected');
