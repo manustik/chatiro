@@ -1,5 +1,6 @@
 import {
   Controller,
+  Delete,
   Get,
   Logger,
   NotFoundException,
@@ -55,6 +56,22 @@ export class WhatsAppBffController {
     if (!res.ok) {
       this.logger.error(`Platform status error: ${res.status}`);
       throw new Error('Failed to get connection status');
+    }
+
+    return res.json();
+  }
+
+  @Delete('disconnect')
+  async disconnect(@CurrentUser('id') userId: string) {
+    const tenantId = await this.getTenantId(userId);
+
+    const res = await fetch(
+      `${this.platformUrl}/api/v1/whatsapp/connect/${tenantId}`,
+      { method: 'DELETE' },
+    );
+    if (!res.ok) {
+      this.logger.error(`Platform disconnect error: ${res.status}`);
+      throw new Error('Failed to disconnect WhatsApp');
     }
 
     return res.json();

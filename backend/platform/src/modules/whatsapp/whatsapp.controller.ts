@@ -1,6 +1,7 @@
 import {
   Body,
   Controller,
+  Delete,
   Get,
   Logger,
   Param,
@@ -277,5 +278,25 @@ export class WhatsAppController {
   @Get('connect/:tenantId/status')
   async getConnectionStatus(@Param('tenantId') tenantId: string) {
     return this.whatsappService.getConnectionStatus(tenantId);
+  }
+
+  /**
+   * Internal endpoint: disconnect WhatsApp (logout, keeps instance).
+   * Called by BFF-SaaS when user wants to change phone number.
+   */
+  @Delete('connect/:tenantId')
+  async disconnect(@Param('tenantId') tenantId: string) {
+    await this.whatsappService.disconnectInstance(tenantId);
+    return { ok: true };
+  }
+
+  /**
+   * Internal endpoint: fully deprovision WhatsApp instance.
+   * Called when tenant account is closed or subscription cancelled.
+   */
+  @Delete('deprovision/:tenantId')
+  async deprovision(@Param('tenantId') tenantId: string) {
+    await this.whatsappService.deprovisionInstance(tenantId);
+    return { ok: true };
   }
 }

@@ -101,6 +101,10 @@ export class EvolutionService {
     });
   }
 
+  async logoutInstance(instanceName: string): Promise<void> {
+    await this.request('DELETE', `/instance/logout/${instanceName}`);
+  }
+
   async deleteInstance(instanceName: string): Promise<void> {
     await this.request('DELETE', `/instance/delete/${instanceName}`);
   }
