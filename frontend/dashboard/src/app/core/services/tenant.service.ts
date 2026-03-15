@@ -1,4 +1,5 @@
 import { Injectable, inject, signal } from '@angular/core';
+import { HttpErrorResponse } from '@angular/common/http';
 import { firstValueFrom } from 'rxjs';
 import { ApiService } from './api.service';
 
@@ -10,17 +11,26 @@ export class TenantService {
 
   readonly tenant = this._tenant.asReadonly();
 
+  get isChecked(): boolean {
+    return this._checked;
+  }
+
   async loadTenant(): Promise<any | null> {
     if (this._checked) return this._tenant();
 
     try {
       const { tenant } = await firstValueFrom(this.api.getMyTenant());
       this._tenant.set(tenant);
-    } catch {
-      this._tenant.set(null);
+      this._checked = true;
+    } catch (err) {
+      if (err instanceof HttpErrorResponse && err.status === 404) {
+        // Server confirmed: no tenant exists
+        this._tenant.set(null);
+        this._checked = true;
+      }
+      // Network error or server down — don't cache, retry next time
     }
 
-    this._checked = true;
     return this._tenant();
   }
 

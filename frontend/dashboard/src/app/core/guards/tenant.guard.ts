@@ -11,6 +11,10 @@ export const tenantGuard: CanActivateFn = async () => {
 
   if (tenant) return true;
 
+  // If the check wasn't cached (network error), allow through
+  // to avoid redirect loops when backend is down
+  if (!tenantService.isChecked) return true;
+
   return router.createUrlTree(['/onboarding']);
 };
 

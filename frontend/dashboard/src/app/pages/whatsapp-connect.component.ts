@@ -1,73 +1,271 @@
 import { Component, inject, signal, OnInit, OnDestroy } from '@angular/core';
-import { MatCardModule } from '@angular/material/card';
-import { MatButtonModule } from '@angular/material/button';
-import { MatIconModule } from '@angular/material/icon';
-import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
+import { LucideAngularModule, Wifi, WifiOff, AlertCircle, QrCode, Phone, RefreshCw, Loader2 } from 'lucide-angular';
 import { ApiService } from '../core/services/api.service';
 
 @Component({
   selector: 'app-whatsapp-connect',
-  imports: [MatCardModule, MatButtonModule, MatIconModule, MatProgressSpinnerModule],
+  imports: [LucideAngularModule],
   template: `
-    <h2>Conectar WhatsApp</h2>
-    <mat-card class="connect-card">
-      <mat-card-content>
+    <div class="page">
+      <h1>WhatsApp</h1>
+      <p class="subtitle">Conecta tu numero de WhatsApp para activar el bot</p>
+
+      <div class="glass-card connect-card">
         @switch (status()) {
           @case ('loading') {
             <div class="center">
-              <mat-spinner diameter="48"></mat-spinner>
-              <p>Cargando estado de conexión...</p>
+              <div class="loading-spinner"></div>
+              <p>Cargando estado de conexion...</p>
             </div>
           }
           @case ('connected') {
             <div class="center">
-              <mat-icon class="big-icon success">check_circle</mat-icon>
-              <h3>WhatsApp conectado</h3>
-              <p>Número: {{ phoneNumber() }}</p>
-              <button mat-stroked-button (click)="loadQr()">Reconectar</button>
+              <div class="status-icon success">
+                <lucide-icon [img]="WifiIcon" [size]="32"></lucide-icon>
+              </div>
+              <h2>WhatsApp conectado</h2>
+              @if (phoneNumber()) {
+                <div class="phone-badge">
+                  <lucide-icon [img]="PhoneIcon" [size]="16"></lucide-icon>
+                  {{ phoneNumber() }}
+                </div>
+              }
+              <button class="btn-outline" (click)="changeNumber()" [disabled]="disconnecting()">
+                @if (disconnecting()) {
+                  <div class="btn-spinner"></div>
+                  Desconectando...
+                } @else {
+                  <lucide-icon [img]="RefreshIcon" [size]="16"></lucide-icon>
+                  Cambiar numero
+                }
+              </button>
             </div>
           }
           @case ('qr') {
             <div class="center">
-              <h3>Escanea el código QR</h3>
-              <p>Abre WhatsApp en tu teléfono > Dispositivos vinculados > Vincular dispositivo</p>
+              <div class="status-icon accent">
+                <lucide-icon [img]="QrCodeIcon" [size]="32"></lucide-icon>
+              </div>
+              <h2>Escanea el codigo QR</h2>
+              <p class="instructions">Abre WhatsApp > Dispositivos vinculados > Vincular dispositivo</p>
               @if (qrCode()) {
-                <img [src]="qrCode()" alt="QR Code" class="qr-image">
+                <div class="qr-container">
+                  <img [src]="qrCode()" alt="QR Code" class="qr-image">
+                </div>
               } @else {
-                <mat-spinner diameter="48"></mat-spinner>
+                <div class="qr-container qr-loading">
+                  <div class="loading-spinner"></div>
+                </div>
               }
-              <button mat-stroked-button (click)="checkStatus()">Ya lo escaneé</button>
+              <button class="btn-outline" (click)="checkStatus()">
+                <lucide-icon [img]="RefreshIcon" [size]="16"></lucide-icon>
+                Ya lo escanee
+              </button>
             </div>
           }
           @case ('disconnected') {
             <div class="center">
-              <mat-icon class="big-icon warn">wifi_off</mat-icon>
-              <h3>WhatsApp desconectado</h3>
-              <p>Conecta tu WhatsApp para que el bot pueda responder.</p>
-              <button mat-flat-button color="primary" (click)="loadQr()">Conectar WhatsApp</button>
+              <div class="status-icon warning">
+                <lucide-icon [img]="WifiOffIcon" [size]="32"></lucide-icon>
+              </div>
+              <h2>WhatsApp desconectado</h2>
+              <p class="instructions">Conecta tu WhatsApp para que el bot pueda responder.</p>
+              <button class="btn-primary" (click)="loadQr()">Conectar WhatsApp</button>
             </div>
           }
           @case ('error') {
             <div class="center">
-              <mat-icon class="big-icon error">error</mat-icon>
-              <h3>Error</h3>
-              <p>{{ errorMsg() }}</p>
-              <button mat-stroked-button (click)="checkStatus()">Reintentar</button>
+              <div class="status-icon danger">
+                <lucide-icon [img]="AlertIcon" [size]="32"></lucide-icon>
+              </div>
+              <h2>Error</h2>
+              <p class="error-msg">{{ errorMsg() }}</p>
+              <button class="btn-outline" (click)="checkStatus()">
+                <lucide-icon [img]="RefreshIcon" [size]="16"></lucide-icon>
+                Reintentar
+              </button>
             </div>
           }
         }
-      </mat-card-content>
-    </mat-card>
+      </div>
+    </div>
   `,
   styles: `
-    .connect-card { max-width: 500px; padding: 24px; }
-    .center { display: flex; flex-direction: column; align-items: center; gap: 16px; text-align: center; }
-    .big-icon { font-size: 64px; width: 64px; height: 64px; }
-    .success { color: #4caf50; }
-    .warn { color: #ff9800; }
-    .error { color: #f44336; }
-    .qr-image { max-width: 300px; border: 1px solid #eee; border-radius: 8px; }
-    h2 { margin-top: 0; }
+    .page { max-width: 600px; }
+
+    h1 {
+      margin: 0;
+      font-size: 28px;
+      font-weight: 800;
+      letter-spacing: -0.5px;
+    }
+
+    .subtitle {
+      margin: 6px 0 32px;
+      color: var(--text-secondary);
+      font-size: 15px;
+    }
+
+    .connect-card {
+      padding: 48px 32px;
+    }
+
+    .center {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 16px;
+      text-align: center;
+    }
+
+    h2 {
+      margin: 0;
+      font-size: 20px;
+      font-weight: 700;
+    }
+
+    .status-icon {
+      width: 72px;
+      height: 72px;
+      border-radius: 20px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+
+      &.success {
+        background: var(--success-glow);
+        color: var(--success);
+        box-shadow: 0 0 30px var(--success-glow);
+      }
+      &.warning {
+        background: var(--warning-glow);
+        color: var(--warning);
+      }
+      &.accent {
+        background: var(--accent-glow);
+        color: var(--accent-light);
+      }
+      &.danger {
+        background: var(--danger-glow);
+        color: var(--danger);
+      }
+    }
+
+    .phone-badge {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 20px;
+      border-radius: 100px;
+      background: var(--bg-glass);
+      border: 1px solid var(--border-glass);
+      font-size: 16px;
+      font-weight: 600;
+      color: var(--text-primary);
+    }
+
+    .instructions {
+      color: var(--text-secondary);
+      font-size: 14px;
+      margin: 0;
+      max-width: 320px;
+    }
+
+    .error-msg {
+      color: var(--danger);
+      font-size: 14px;
+      margin: 0;
+    }
+
+    .qr-container {
+      width: 280px;
+      height: 280px;
+      border-radius: var(--radius);
+      overflow: hidden;
+      background: white;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 0 40px var(--accent-glow);
+    }
+
+    .qr-loading {
+      background: var(--bg-glass);
+    }
+
+    .qr-image {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+    }
+
+    .btn-primary {
+      padding: 12px 28px;
+      border: none;
+      border-radius: var(--radius-sm);
+      background: var(--accent);
+      color: white;
+      font-family: var(--font);
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.2s ease;
+
+      &:hover {
+        background: var(--accent-light);
+        transform: translateY(-1px);
+        box-shadow: 0 4px 20px var(--accent-glow);
+      }
+    }
+
+    .btn-outline {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 10px 24px;
+      border: 1px solid var(--border-glass);
+      border-radius: var(--radius-sm);
+      background: var(--bg-glass);
+      color: var(--text-secondary);
+      font-family: var(--font);
+      font-size: 14px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: all 0.2s ease;
+
+      &:hover {
+        border-color: var(--border-glass-hover);
+        color: var(--text-primary);
+        background: var(--bg-glass-hover);
+      }
+
+      &:disabled {
+        opacity: 0.5;
+        cursor: not-allowed;
+      }
+    }
+
+    .loading-spinner {
+      width: 36px;
+      height: 36px;
+      border: 3px solid var(--border-glass);
+      border-top-color: var(--accent-light);
+      border-radius: 50%;
+      animation: spin 0.8s linear infinite;
+    }
+
+    .btn-spinner {
+      width: 16px;
+      height: 16px;
+      border: 2px solid var(--border-glass);
+      border-top-color: var(--text-primary);
+      border-radius: 50%;
+      animation: spin 0.8s linear infinite;
+    }
+
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
   `,
 })
 export class WhatsappConnectComponent implements OnInit, OnDestroy {
@@ -78,6 +276,14 @@ export class WhatsappConnectComponent implements OnInit, OnDestroy {
   qrCode = signal('');
   phoneNumber = signal('');
   errorMsg = signal('');
+  disconnecting = signal(false);
+
+  WifiIcon = Wifi;
+  WifiOffIcon = WifiOff;
+  AlertIcon = AlertCircle;
+  QrCodeIcon = QrCode;
+  PhoneIcon = Phone;
+  RefreshIcon = RefreshCw;
 
   ngOnInit() {
     this.checkStatus();
@@ -101,7 +307,7 @@ export class WhatsappConnectComponent implements OnInit, OnDestroy {
       },
       error: (err) => {
         this.status.set('error');
-        this.errorMsg.set(err.message || 'No se pudo conectar con el servidor');
+        this.errorMsg.set(err.error?.message || err.message || 'No se pudo conectar con el servidor');
       },
     });
   }
@@ -116,7 +322,23 @@ export class WhatsappConnectComponent implements OnInit, OnDestroy {
       },
       error: (err) => {
         this.status.set('error');
-        this.errorMsg.set(err.message || 'No se pudo obtener el QR');
+        this.errorMsg.set(err.error?.message || err.message || 'No se pudo obtener el QR');
+      },
+    });
+  }
+
+  changeNumber() {
+    this.disconnecting.set(true);
+    this.api.disconnectWhatsApp().subscribe({
+      next: () => {
+        this.disconnecting.set(false);
+        this.phoneNumber.set('');
+        this.loadQr();
+      },
+      error: (err) => {
+        this.disconnecting.set(false);
+        this.status.set('error');
+        this.errorMsg.set(err.error?.message || err.message || 'No se pudo desconectar');
       },
     });
   }

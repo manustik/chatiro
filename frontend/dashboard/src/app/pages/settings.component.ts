@@ -1,0 +1,373 @@
+import { Component, inject, signal, OnInit } from '@angular/core';
+import { MatSnackBar, MatSnackBarModule } from '@angular/material/snack-bar';
+import { LucideAngularModule, Building2, CreditCard, User, Lock, LogOut, Trash2 } from 'lucide-angular';
+import { ApiService } from '../core/services/api.service';
+import { AuthService } from '../core/services/auth.service';
+
+@Component({
+  selector: 'app-settings',
+  imports: [MatSnackBarModule, LucideAngularModule],
+  template: `
+    <div class="page">
+      <h1>Ajustes</h1>
+      <p class="subtitle">Configura tu cuenta y negocio</p>
+
+      @if (tenant()) {
+        <!-- Perfil del negocio -->
+        <section class="section">
+          <div class="section-header">
+            <div class="section-icon">
+              <lucide-icon [img]="BuildingIcon" [size]="20"></lucide-icon>
+            </div>
+            <div>
+              <h2>Perfil del negocio</h2>
+              <p class="section-desc">Informacion basica de tu empresa</p>
+            </div>
+          </div>
+          <div class="glass-card">
+            <div class="form-row">
+              <div class="form-group">
+                <label>Nombre del negocio</label>
+                <input type="text" class="input" [value]="tenant().name" disabled>
+                <span class="hint">No se puede cambiar por ahora</span>
+              </div>
+              <div class="form-group">
+                <label>Slug</label>
+                <input type="text" class="input" [value]="tenant().slug" disabled>
+              </div>
+            </div>
+            <div class="form-row">
+              <div class="form-group">
+                <label>Idioma</label>
+                <input type="text" class="input" [value]="tenant().language || 'es'" disabled>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- Plan y uso -->
+        <section class="section">
+          <div class="section-header">
+            <div class="section-icon plan">
+              <lucide-icon [img]="CreditCardIcon" [size]="20"></lucide-icon>
+            </div>
+            <div>
+              <h2>Plan y uso</h2>
+              <p class="section-desc">Tu plan actual y consumo de mensajes</p>
+            </div>
+          </div>
+          <div class="glass-card">
+            <div class="plan-info">
+              <div class="plan-badge" [class]="planClass()">
+                {{ planLabel() }}
+              </div>
+              <div class="plan-detail">
+                <span class="plan-label">Estado</span>
+                <span class="plan-value" [class.active]="tenant().status === 'ACTIVE'">
+                  {{ tenant().status === 'ACTIVE' ? 'Activo' : tenant().status }}
+                </span>
+              </div>
+            </div>
+            <div class="usage-section">
+              <div class="usage-header">
+                <span>Mensajes este mes</span>
+                <span class="usage-count">{{ tenant().messagesUsed }} / {{ tenant().messagesPerMonth }}</span>
+              </div>
+              <div class="usage-bar">
+                <div class="usage-fill" [style.width.%]="usagePercent()" [class.warning]="usagePercent() > 80" [class.danger]="usagePercent() > 95"></div>
+              </div>
+              <span class="hint">{{ remainingMessages() }} mensajes restantes</span>
+            </div>
+            <div class="coming-soon-inline">
+              <lucide-icon [img]="LockIcon" [size]="14"></lucide-icon>
+              Gestion de billing con Stripe — proximamente
+            </div>
+          </div>
+        </section>
+
+        <!-- Cuenta -->
+        <section class="section">
+          <div class="section-header">
+            <div class="section-icon account">
+              <lucide-icon [img]="UserIcon" [size]="20"></lucide-icon>
+            </div>
+            <div>
+              <h2>Cuenta</h2>
+              <p class="section-desc">Tu cuenta de usuario</p>
+            </div>
+          </div>
+          <div class="glass-card">
+            <div class="form-group">
+              <label>Email</label>
+              <input type="text" class="input" [value]="tenant().ownerEmail || auth.user()?.email || ''" disabled>
+            </div>
+            <div class="account-actions">
+              <button class="btn-secondary" (click)="auth.signOut()">
+                <lucide-icon [img]="LogOutIcon" [size]="16"></lucide-icon>
+                Cerrar sesion
+              </button>
+            </div>
+          </div>
+        </section>
+
+        <!-- Zona de peligro -->
+        <section class="section">
+          <div class="glass-card danger-zone">
+            <div class="danger-header">
+              <lucide-icon [img]="TrashIcon" [size]="18"></lucide-icon>
+              <h3>Zona de peligro</h3>
+            </div>
+            <p class="danger-desc">Eliminar tu cuenta borrara todos tus datos, conversaciones y configuracion del bot de forma permanente.</p>
+            <button class="btn-danger" disabled>
+              <lucide-icon [img]="TrashIcon" [size]="16"></lucide-icon>
+              Eliminar cuenta — proximamente
+            </button>
+          </div>
+        </section>
+      } @else {
+        <div class="loading-state">
+          <div class="loading-spinner"></div>
+          <p>Cargando...</p>
+        </div>
+      }
+    </div>
+  `,
+  styles: `
+    .page { max-width: 680px; }
+
+    h1 { margin: 0; font-size: 28px; font-weight: 800; letter-spacing: -0.5px; }
+    .subtitle { margin: 6px 0 32px; color: var(--text-secondary); font-size: 15px; }
+
+    .section { margin-bottom: 32px; }
+
+    .section-header {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      margin-bottom: 16px;
+    }
+
+    .section-icon {
+      width: 40px; height: 40px;
+      border-radius: 12px;
+      display: flex; align-items: center; justify-content: center;
+      background: var(--accent-glow);
+      color: var(--accent-light);
+    }
+    .section-icon.plan { background: rgba(0, 210, 160, 0.12); color: var(--success); }
+    .section-icon.account { background: rgba(253, 203, 110, 0.12); color: var(--warning); }
+
+    h2 { margin: 0; font-size: 17px; font-weight: 700; }
+    .section-desc { margin: 2px 0 0; font-size: 13px; color: var(--text-muted); }
+
+    .glass-card { padding: 24px; }
+
+    .form-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 16px;
+    }
+
+    .form-group { margin-bottom: 18px; }
+
+    label {
+      display: block;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-secondary);
+      margin-bottom: 6px;
+      text-transform: uppercase;
+      letter-spacing: 0.3px;
+    }
+
+    .input {
+      width: 100%;
+      padding: 10px 14px;
+      border: 1px solid var(--border-glass);
+      border-radius: var(--radius-sm);
+      background: rgba(255, 255, 255, 0.03);
+      color: var(--text-primary);
+      font-family: var(--font);
+      font-size: 14px;
+      transition: all 0.2s ease;
+      box-sizing: border-box;
+      outline: none;
+
+      &:focus {
+        border-color: var(--accent);
+        box-shadow: 0 0 0 3px var(--accent-glow);
+      }
+
+      &::placeholder { color: var(--text-muted); }
+
+      &:disabled {
+        opacity: 0.5;
+        cursor: not-allowed;
+      }
+    }
+
+    .hint { display: block; font-size: 12px; color: var(--text-muted); margin-top: 4px; }
+
+    /* Plan section */
+    .plan-info {
+      display: flex;
+      align-items: center;
+      gap: 24px;
+      margin-bottom: 20px;
+    }
+
+    .plan-badge {
+      padding: 6px 16px;
+      border-radius: 100px;
+      font-size: 13px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+    .plan-badge.free { background: rgba(108, 92, 231, 0.15); color: var(--accent-light); border: 1px solid rgba(108, 92, 231, 0.25); }
+    .plan-badge.starter { background: rgba(0, 210, 160, 0.15); color: var(--success); border: 1px solid rgba(0, 210, 160, 0.25); }
+    .plan-badge.pro { background: rgba(253, 203, 110, 0.15); color: var(--warning); border: 1px solid rgba(253, 203, 110, 0.25); }
+    .plan-badge.enterprise { background: rgba(255, 107, 107, 0.15); color: var(--danger); border: 1px solid rgba(255, 107, 107, 0.25); }
+
+    .plan-detail { display: flex; flex-direction: column; gap: 2px; }
+    .plan-label { font-size: 12px; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.3px; }
+    .plan-value { font-size: 14px; font-weight: 600; }
+    .plan-value.active { color: var(--success); }
+
+    .usage-section { margin-bottom: 16px; }
+    .usage-header { display: flex; justify-content: space-between; font-size: 13px; color: var(--text-secondary); margin-bottom: 8px; }
+    .usage-count { font-weight: 600; color: var(--text-primary); }
+
+    .usage-bar {
+      height: 8px;
+      background: rgba(255, 255, 255, 0.06);
+      border-radius: 100px;
+      overflow: hidden;
+    }
+    .usage-fill {
+      height: 100%;
+      background: var(--accent);
+      border-radius: 100px;
+      transition: width 0.6s ease;
+    }
+    .usage-fill.warning { background: var(--warning); }
+    .usage-fill.danger { background: var(--danger); }
+
+    .coming-soon-inline {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 10px 16px;
+      border-radius: var(--radius-sm);
+      background: rgba(255, 255, 255, 0.03);
+      border: 1px dashed var(--border-glass);
+      color: var(--text-muted);
+      font-size: 13px;
+    }
+
+    /* Account section */
+    .account-actions { display: flex; gap: 12px; margin-top: 4px; }
+
+    .btn-secondary {
+      display: flex; align-items: center; gap: 8px;
+      padding: 10px 20px; border: 1px solid var(--border-glass); border-radius: var(--radius-sm);
+      background: rgba(255, 255, 255, 0.04); color: var(--text-secondary);
+      font-family: var(--font); font-size: 14px; font-weight: 500;
+      cursor: pointer; transition: all 0.2s ease;
+
+      &:hover { color: var(--text-primary); background: rgba(255, 255, 255, 0.08); }
+    }
+
+    /* Danger zone */
+    .danger-zone {
+      border: 1px solid rgba(255, 107, 107, 0.2) !important;
+      background: rgba(255, 107, 107, 0.03) !important;
+    }
+    .danger-header {
+      display: flex; align-items: center; gap: 10px; color: var(--danger); margin-bottom: 8px;
+    }
+    .danger-header h3 { margin: 0; font-size: 15px; font-weight: 700; }
+    .danger-desc { font-size: 13px; color: var(--text-muted); line-height: 1.6; margin: 0 0 16px; }
+
+    .btn-danger {
+      display: flex; align-items: center; gap: 8px;
+      padding: 10px 20px; border: 1px solid rgba(255, 107, 107, 0.3); border-radius: var(--radius-sm);
+      background: rgba(255, 107, 107, 0.08); color: var(--danger);
+      font-family: var(--font); font-size: 13px; font-weight: 600;
+      cursor: pointer; transition: all 0.2s ease;
+
+      &:hover:not(:disabled) { background: rgba(255, 107, 107, 0.15); }
+      &:disabled { opacity: 0.5; cursor: not-allowed; }
+    }
+
+    .loading-state {
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      height: 200px; gap: 16px; color: var(--text-secondary);
+    }
+
+    .loading-spinner {
+      width: 36px; height: 36px;
+      border: 3px solid var(--border-glass);
+      border-top-color: var(--accent-light);
+      border-radius: 50%;
+      animation: spin 0.8s linear infinite;
+    }
+
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    @media (max-width: 600px) {
+      .form-row { grid-template-columns: 1fr; }
+      .plan-info { flex-direction: column; align-items: flex-start; gap: 12px; }
+    }
+  `,
+})
+export class SettingsComponent implements OnInit {
+  private api = inject(ApiService);
+  private snack = inject(MatSnackBar);
+  auth = inject(AuthService);
+
+  tenant = signal<any>(null);
+
+  BuildingIcon = Building2;
+  CreditCardIcon = CreditCard;
+  UserIcon = User;
+  LockIcon = Lock;
+  LogOutIcon = LogOut;
+  TrashIcon = Trash2;
+
+  planClass = () => {
+    const plan = this.tenant()?.plan;
+    if (plan === 'FREE_TRIAL') return 'free';
+    if (plan === 'STARTER') return 'starter';
+    if (plan === 'PROFESSIONAL') return 'pro';
+    if (plan === 'ENTERPRISE') return 'enterprise';
+    return 'free';
+  };
+
+  planLabel = () => {
+    const plan = this.tenant()?.plan;
+    if (plan === 'FREE_TRIAL') return 'Free Trial';
+    if (plan === 'STARTER') return 'Starter';
+    if (plan === 'PROFESSIONAL') return 'Professional';
+    if (plan === 'ENTERPRISE') return 'Enterprise';
+    return plan || 'Free';
+  };
+
+  usagePercent = () => {
+    const t = this.tenant();
+    if (!t || !t.messagesPerMonth) return 0;
+    return Math.min((t.messagesUsed / t.messagesPerMonth) * 100, 100);
+  };
+
+  remainingMessages = () => {
+    const t = this.tenant();
+    if (!t) return 0;
+    return Math.max(t.messagesPerMonth - t.messagesUsed, 0);
+  };
+
+  ngOnInit() {
+    this.api.getMyTenant().subscribe({
+      next: (res) => this.tenant.set(res.tenant),
+    });
+  }
+}
