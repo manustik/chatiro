@@ -34,4 +34,23 @@ export class ApiService {
   getWhatsAppStatus() {
     return this.http.get<{ status: string; phoneNumber?: string }>(`${this.baseUrl}/tenant/whatsapp/status`);
   }
+
+  disconnectWhatsApp() {
+    return this.http.delete<{ ok: boolean }>(`${this.baseUrl}/tenant/whatsapp/disconnect`);
+  }
+
+  // Knowledge Base
+  uploadKnowledgeDoc(file: File) {
+    const formData = new FormData();
+    formData.append('file', file);
+    return this.http.post<{ document: any }>(`${this.baseUrl}/tenant/knowledge/upload`, formData);
+  }
+
+  getKnowledgeDocs() {
+    return this.http.get<{ documents: any[] }>(`${this.baseUrl}/tenant/knowledge`);
+  }
+
+  deleteKnowledgeDoc(docId: string) {
+    return this.http.delete<{ ok: boolean }>(`${this.baseUrl}/tenant/knowledge/${docId}`);
+  }
 }

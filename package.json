@@ -21,7 +21,7 @@
     "db:generate": "pnpm --filter @chatiro/platform prisma:generate",
     "db:seed": "pnpm --filter @chatiro/platform prisma:seed",
     "db:studio": "pnpm --filter @chatiro/platform prisma:studio",
-    "kill:ports": "lsof -ti:3011,3020,3030,4200 | xargs kill -9 2>/dev/null || true"
+    "kill:ports": "/usr/bin/fuser -k 3011/tcp 3020/tcp 3030/tcp 4200/tcp 2>/dev/null; sleep 1; echo 'Ports cleared'"
   },
   "devDependencies": {
     "@biomejs/biome": "^1.9.0",

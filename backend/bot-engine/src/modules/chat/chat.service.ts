@@ -314,12 +314,31 @@ export class ChatService {
     tenant: Tenant,
     query: string,
   ): Promise<string> {
-    // For MVP: search in FAQ content directly
-    // Future: use ChromaDB RAG via Sentinel
-    if (!tenant.faqContent) {
-      return 'No business information available.';
+    let context = '';
+
+    // Search knowledge base chunks via Platform
+    try {
+      const res = await fetch(
+        `${this.platformUrl}/api/v1/knowledge/${tenant.id}/search?query=${encodeURIComponent(query)}&topK=5`,
+      );
+      if (res.ok) {
+        const { chunks } = (await res.json()) as {
+          chunks: { content: string; similarity: number }[];
+        };
+        if (chunks?.length) {
+          context += chunks.map((c) => c.content).join('\n\n');
+        }
+      }
+    } catch (err) {
+      this.logger.warn('Knowledge search failed, falling back to FAQ', err);
     }
-    return tenant.faqContent;
+
+    // Backwards compatible: append faqContent
+    if (tenant.faqContent) {
+      context += (context ? '\n\n' : '') + tenant.faqContent;
+    }
+
+    return context || 'No business information available.';
   }
 
   private toolGetBusinessHours(

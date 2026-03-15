@@ -4,6 +4,7 @@ import { PrismaModule } from './prisma';
 import { AuthModule } from './modules/auth';
 import { TenantModule } from './modules/tenant';
 import { WhatsAppBffModule } from './modules/whatsapp';
+import { KnowledgeBffModule } from './modules/knowledge';
 
 @Module({
   imports: [
@@ -12,6 +13,7 @@ import { WhatsAppBffModule } from './modules/whatsapp';
     AuthModule,
     TenantModule,
     WhatsAppBffModule,
+    KnowledgeBffModule,
   ],
 })
 export class AppModule {}

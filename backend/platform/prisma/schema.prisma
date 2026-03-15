@@ -61,12 +61,13 @@ model Tenant {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  conversations WhatsAppConversation[]
-  tools         TenantTool[]
-  apiKeys       TenantApiKey[]
-  usageRecords  UsageRecord[]
-  leads         Lead[]
-  appointments  Appointment[]
+  conversations      WhatsAppConversation[]
+  tools              TenantTool[]
+  apiKeys            TenantApiKey[]
+  usageRecords       UsageRecord[]
+  leads              Lead[]
+  appointments       Appointment[]
+  knowledgeDocuments KnowledgeDocument[]
 
   @@index([ownerId])
   @@index([status])
@@ -226,6 +227,44 @@ model Appointment {
   @@index([tenantId])
   @@index([status])
   @@index([createdAt])
+}
+
+// ============================================
+// KNOWLEDGE BASE (RAG)
+// ============================================
+
+model KnowledgeDocument {
+  id          String @id @default(uuid())
+  tenantId    String
+  tenant      Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  fileName    String
+  fileType    String // "pdf", "txt", "md"
+  fileSize    Int // bytes
+  chunksCount Int    @default(0)
+  status      String @default("processing") // processing | ready | error
+  errorMsg    String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  chunks KnowledgeChunk[]
+
+  @@index([tenantId])
+}
+
+model KnowledgeChunk {
+  id         String            @id @default(uuid())
+  tenantId   String
+  documentId String
+  document   KnowledgeDocument @relation(fields: [documentId], references: [id], onDelete: Cascade)
+  content    String            @db.Text
+  chunkIndex Int
+  // embedding vector(1536) added via raw SQL (Prisma doesn't support vector type)
+
+  createdAt DateTime @default(now())
+
+  @@index([tenantId])
+  @@index([documentId])
 }
 
 // ============================================
