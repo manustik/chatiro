@@ -23,8 +23,9 @@ export class TenantController {
   @UseGuards(SupabaseGuard)
   async getMyTenant(@CurrentUser('id') userId: string) {
     const tenants = await this.tenantService.findAllByOwner(userId);
-    if (!tenants.length) return { tenant: null, tenants: [] };
-    return { tenant: tenants[0], tenants };
+    if (!tenants.length) return { tenant: null, tenants: [], planLimits: null };
+    const planLimits = this.tenantService.getPlanLimits(tenants[0].plan);
+    return { tenant: tenants[0], tenants, planLimits };
   }
 
   @Post()

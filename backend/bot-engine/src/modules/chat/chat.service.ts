@@ -45,6 +45,25 @@ export class ChatService {
 
     const { tenant, tools } = config;
 
+    // Check shared message pool (sum across all bots of the same owner)
+    const usage = await this.prisma.tenant.aggregate({
+      where: { ownerId: tenant.ownerId },
+      _sum: { messagesUsed: true },
+    });
+    const totalUsed = usage._sum.messagesUsed || 0;
+
+    if (totalUsed >= tenant.messagesPerMonth) {
+      this.logger.warn(
+        `Message limit reached for owner ${tenant.ownerId}: ${totalUsed}/${tenant.messagesPerMonth}`,
+      );
+      await this.sendResponse(
+        tenant,
+        msg.from,
+        'Lo siento, se ha alcanzado el limite de mensajes del mes. Contacta al administrador para ampliar el plan.',
+      );
+      return;
+    }
+
     // Check handoff — if conversation handed off to agent, skip bot
     const conversation = await this.prisma.whatsAppConversation.findUnique({
       where: { id: BigInt(msg.conversationId) },
@@ -126,17 +145,23 @@ export class ChatService {
     // Send response via Platform → Evolution API
     await this.sendResponse(tenant, msg.from, finalResponse);
 
-    // Persist outgoing message
-    await this.prisma.whatsAppMessageLog.create({
-      data: {
-        conversationId: BigInt(msg.conversationId),
-        messageId: `bot-${Date.now()}-${Math.random().toString(36).substring(7)}`,
-        direction: 'outgoing',
-        content: finalResponse,
-        messageType: 'text',
-        aiResponse: true,
-      },
-    });
+    // Persist outgoing message and increment usage
+    await this.prisma.$transaction([
+      this.prisma.whatsAppMessageLog.create({
+        data: {
+          conversationId: BigInt(msg.conversationId),
+          messageId: `bot-${Date.now()}-${Math.random().toString(36).substring(7)}`,
+          direction: 'outgoing',
+          content: finalResponse,
+          messageType: 'text',
+          aiResponse: true,
+        },
+      }),
+      this.prisma.tenant.update({
+        where: { id: tenant.id },
+        data: { messagesUsed: { increment: 1 } },
+      }),
+    ]);
   }
 
   private buildSystemPrompt(tenant: Tenant): string {

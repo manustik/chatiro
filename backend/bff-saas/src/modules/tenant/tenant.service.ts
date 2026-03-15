@@ -1,10 +1,18 @@
 import {
   ConflictException,
+  ForbiddenException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
 import { PrismaService } from '../../prisma';
 import { Prisma } from '@prisma/client';
+
+const PLAN_LIMITS: Record<string, { maxBots: number; messagesPerMonth: number }> = {
+  FREE_TRIAL: { maxBots: 1, messagesPerMonth: 100 },
+  STARTER: { maxBots: 3, messagesPerMonth: 1000 },
+  PROFESSIONAL: { maxBots: 10, messagesPerMonth: 5000 },
+  ENTERPRISE: { maxBots: 50, messagesPerMonth: 25000 },
+};
 
 @Injectable()
 export class TenantService {
@@ -36,10 +44,25 @@ export class TenantService {
     plan?: 'FREE_TRIAL' | 'STARTER' | 'PROFESSIONAL' | 'ENTERPRISE';
     language?: string;
   }) {
-    const existing = await this.prisma.tenant.findUnique({
+    // Check bot limit for user's plan
+    const existingTenants = await this.prisma.tenant.findMany({
+      where: { ownerId: data.ownerId },
+      select: { plan: true },
+    });
+
+    const userPlan = existingTenants[0]?.plan ?? 'FREE_TRIAL';
+    const limits = PLAN_LIMITS[userPlan] ?? PLAN_LIMITS.FREE_TRIAL;
+
+    if (existingTenants.length >= limits.maxBots) {
+      throw new ForbiddenException(
+        `Tu plan ${userPlan.replace('_', ' ')} permite un maximo de ${limits.maxBots} bot(s). Mejora tu plan para crear mas.`,
+      );
+    }
+
+    const slugTaken = await this.prisma.tenant.findUnique({
       where: { slug: data.slug },
     });
-    if (existing) {
+    if (slugTaken) {
       throw new ConflictException(`Slug "${data.slug}" is already taken`);
     }
 
@@ -48,8 +71,9 @@ export class TenantService {
         name: data.name,
         slug: data.slug,
         ownerId: data.ownerId,
-        plan: data.plan ?? 'FREE_TRIAL',
+        plan: data.plan ?? userPlan,
         language: data.language ?? 'es',
+        messagesPerMonth: limits.messagesPerMonth,
         status: 'PROVISIONING',
       },
     });
@@ -92,6 +116,10 @@ export class TenantService {
       where: { id },
       data: config,
     });
+  }
+
+  getPlanLimits(plan: string) {
+    return PLAN_LIMITS[plan] ?? PLAN_LIMITS.FREE_TRIAL;
   }
 
   async isSlugAvailable(slug: string): Promise<boolean> {
