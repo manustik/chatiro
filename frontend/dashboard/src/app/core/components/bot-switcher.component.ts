@@ -1,7 +1,7 @@
 import { Component, inject, signal, output, OnInit, ElementRef, HostListener } from '@angular/core';
 import { ActivatedRoute } from '@angular/router';
 import { FormsModule } from '@angular/forms';
-import { LucideAngularModule, Bot, ChevronDown, Plus, Check, Loader2 } from 'lucide-angular';
+import { LucideAngularModule, Bot, ChevronDown, Plus, Check, Loader2, X } from 'lucide-angular';
 import { ApiService } from '../services/api.service';
 import { TenantService } from '../services/tenant.service';
 
@@ -43,51 +43,71 @@ import { TenantService } from '../services/tenant.service';
 
           <div class="panel-divider"></div>
 
-          @if (showCreateForm()) {
-            <div class="create-form">
-              <div class="form-field">
-                <input
-                  type="text"
-                  class="input"
-                  [(ngModel)]="newBotName"
-                  placeholder="Nombre del bot"
-                  (input)="generateSlug()"
-                >
-              </div>
-              <div class="form-field">
-                <input
-                  type="text"
-                  class="input input-slug"
-                  [(ngModel)]="newBotSlug"
-                  placeholder="slug-del-bot"
-                >
-              </div>
-              <div class="form-actions">
-                <button class="btn-cancel" (click)="showCreateForm.set(false)">Cancelar</button>
-                <button
-                  class="btn-create"
-                  (click)="createBot()"
-                  [disabled]="creating() || !newBotName.trim() || !newBotSlug.trim()"
-                >
-                  @if (creating()) {
-                    <lucide-icon [img]="LoaderIcon" [size]="14" class="spin"></lucide-icon>
-                  }
-                  Crear
-                </button>
-              </div>
-              @if (createError()) {
-                <p class="create-error">{{ createError() }}</p>
-              }
-            </div>
-          } @else {
-            <button class="add-bot-btn" (click)="showCreateForm.set(true)">
-              <lucide-icon [img]="PlusIcon" [size]="16"></lucide-icon>
-              Crear nuevo bot
-            </button>
-          }
+          <button class="add-bot-btn" (click)="openCreateModal()">
+            <lucide-icon [img]="PlusIcon" [size]="16"></lucide-icon>
+            Crear nuevo bot
+          </button>
         </div>
       }
     </div>
+
+    <!-- Create Bot Modal -->
+    @if (showModal()) {
+      <div class="modal-backdrop" (click)="closeModal()">
+        <div class="modal" (click)="$event.stopPropagation()">
+          <div class="modal-header">
+            <h3>Crear nuevo bot</h3>
+            <button class="modal-close" (click)="closeModal()">
+              <lucide-icon [img]="CloseIcon" [size]="18"></lucide-icon>
+            </button>
+          </div>
+
+          <div class="modal-body">
+            <div class="form-field">
+              <label>Nombre del bot</label>
+              <input
+                type="text"
+                class="input"
+                [(ngModel)]="newBotName"
+                placeholder="Ej: Asistente de Mi Tienda"
+                (input)="generateSlug()"
+                #nameInput
+              >
+            </div>
+            <div class="form-field">
+              <label>Slug</label>
+              <input
+                type="text"
+                class="input input-slug"
+                [(ngModel)]="newBotSlug"
+                placeholder="mi-tienda"
+              >
+              <span class="hint">Identificador unico, solo letras, numeros y guiones</span>
+            </div>
+
+            @if (createError()) {
+              <p class="create-error">{{ createError() }}</p>
+            }
+          </div>
+
+          <div class="modal-footer">
+            <button class="btn-cancel" (click)="closeModal()">Cancelar</button>
+            <button
+              class="btn-create"
+              (click)="createBot()"
+              [disabled]="creating() || !newBotName.trim() || !newBotSlug.trim()"
+            >
+              @if (creating()) {
+                <lucide-icon [img]="LoaderIcon" [size]="14" class="spin"></lucide-icon>
+              } @else {
+                <lucide-icon [img]="PlusIcon" [size]="14"></lucide-icon>
+              }
+              Crear bot
+            </button>
+          </div>
+        </div>
+      </div>
+    }
   `,
   styles: `
     .switcher-wrapper {
@@ -181,13 +201,8 @@ import { TenantService } from '../services/tenant.service';
       transition: background 0.15s ease;
       text-align: left;
 
-      &:hover {
-        background: rgba(255, 255, 255, 0.06);
-      }
-
-      &.active {
-        background: var(--accent-glow);
-      }
+      &:hover { background: rgba(255, 255, 255, 0.06); }
+      &.active { background: var(--accent-glow); }
     }
 
     .bot-avatar {
@@ -254,61 +269,154 @@ import { TenantService } from '../services/tenant.service';
       cursor: pointer;
       transition: background 0.15s ease;
 
+      &:hover { background: rgba(255, 255, 255, 0.04); }
+    }
+
+    /* Modal */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.6);
+      backdrop-filter: blur(4px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 1000;
+      animation: fadeIn 0.15s ease;
+    }
+
+    @keyframes fadeIn {
+      from { opacity: 0; }
+      to { opacity: 1; }
+    }
+
+    .modal {
+      width: 400px;
+      max-width: calc(100vw - 32px);
+      background: var(--bg-secondary, #1a1a2e);
+      border: 1px solid var(--border-glass);
+      border-radius: var(--radius);
+      box-shadow: 0 24px 64px rgba(0, 0, 0, 0.5);
+      animation: modalIn 0.2s ease;
+    }
+
+    @keyframes modalIn {
+      from { opacity: 0; transform: scale(0.95) translateY(8px); }
+      to { opacity: 1; transform: scale(1) translateY(0); }
+    }
+
+    .modal-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 20px 24px 0;
+    }
+
+    .modal-header h3 {
+      margin: 0;
+      font-size: 17px;
+      font-weight: 700;
+    }
+
+    .modal-close {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: 32px;
+      height: 32px;
+      border: none;
+      border-radius: var(--radius-sm);
+      background: transparent;
+      color: var(--text-muted);
+      cursor: pointer;
+      transition: all 0.15s ease;
+
       &:hover {
-        background: rgba(255, 255, 255, 0.04);
+        background: rgba(255, 255, 255, 0.08);
+        color: var(--text-primary);
       }
     }
 
-    .create-form {
-      padding: 12px 16px 16px;
+    .modal-body {
+      padding: 20px 24px;
     }
 
     .form-field {
-      margin-bottom: 8px;
+      margin-bottom: 16px;
+
+      &:last-of-type {
+        margin-bottom: 0;
+      }
+    }
+
+    label {
+      display: block;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-secondary);
+      margin-bottom: 6px;
+      text-transform: uppercase;
+      letter-spacing: 0.3px;
     }
 
     .input {
       width: 100%;
-      padding: 10px 14px;
+      padding: 11px 14px;
       border: 1px solid var(--border-glass);
       border-radius: var(--radius-sm);
       background: rgba(255, 255, 255, 0.03);
       color: var(--text-primary);
       font-family: var(--font);
-      font-size: 13px;
+      font-size: 14px;
       box-sizing: border-box;
       outline: none;
       transition: border-color 0.2s ease;
 
       &:focus {
         border-color: var(--accent);
+        box-shadow: 0 0 0 3px var(--accent-glow);
       }
 
-      &::placeholder {
-        color: var(--text-muted);
-      }
+      &::placeholder { color: var(--text-muted); }
     }
 
     .input-slug {
-      font-family: monospace;
-      font-size: 12px;
+      font-family: 'JetBrains Mono', 'Fira Code', monospace;
+      font-size: 13px;
     }
 
-    .form-actions {
+    .hint {
+      display: block;
+      font-size: 12px;
+      color: var(--text-muted);
+      margin-top: 6px;
+    }
+
+    .create-error {
+      margin: 12px 0 0;
+      padding: 10px 14px;
+      border-radius: var(--radius-sm);
+      background: var(--danger-glow);
+      border: 1px solid rgba(255, 107, 107, 0.2);
+      font-size: 13px;
+      color: var(--danger);
+    }
+
+    .modal-footer {
       display: flex;
-      gap: 8px;
+      gap: 10px;
       justify-content: flex-end;
-      margin-top: 12px;
+      padding: 0 24px 20px;
     }
 
     .btn-cancel {
-      padding: 8px 16px;
+      padding: 10px 20px;
       border: 1px solid var(--border-glass);
       border-radius: var(--radius-sm);
       background: transparent;
       color: var(--text-secondary);
       font-family: var(--font);
-      font-size: 13px;
+      font-size: 14px;
       font-weight: 500;
       cursor: pointer;
       transition: all 0.15s ease;
@@ -322,32 +430,28 @@ import { TenantService } from '../services/tenant.service';
     .btn-create {
       display: flex;
       align-items: center;
-      gap: 6px;
-      padding: 8px 20px;
+      gap: 8px;
+      padding: 10px 24px;
       border: none;
       border-radius: var(--radius-sm);
       background: var(--accent);
       color: white;
       font-family: var(--font);
-      font-size: 13px;
+      font-size: 14px;
       font-weight: 600;
       cursor: pointer;
       transition: all 0.15s ease;
 
       &:hover:not(:disabled) {
         background: var(--accent-light);
+        transform: translateY(-1px);
+        box-shadow: 0 4px 20px var(--accent-glow);
       }
 
       &:disabled {
         opacity: 0.5;
         cursor: not-allowed;
       }
-    }
-
-    .create-error {
-      margin: 8px 0 0;
-      font-size: 12px;
-      color: var(--danger);
     }
 
     .spin {
@@ -370,7 +474,7 @@ export class BotSwitcherComponent implements OnInit {
   tenants = signal<any[]>([]);
   selectedId = signal<string | null>(null);
   showPanel = signal(false);
-  showCreateForm = signal(false);
+  showModal = signal(false);
   creating = signal(false);
   createError = signal('');
 
@@ -379,6 +483,7 @@ export class BotSwitcherComponent implements OnInit {
   PlusIcon = Plus;
   CheckIcon = Check;
   LoaderIcon = Loader2;
+  CloseIcon = X;
 
   newBotName = '';
   newBotSlug = '';
@@ -405,10 +510,9 @@ export class BotSwitcherComponent implements OnInit {
       this.botChanged.emit(selected);
     }
 
-    // If newBot query param is present, open the create form
+    // If newBot query param is present, open the create modal
     if (this.route.snapshot.queryParamMap.has('newBot')) {
-      this.showPanel.set(true);
-      this.showCreateForm.set(true);
+      this.showModal.set(true);
     }
   }
 
@@ -416,15 +520,20 @@ export class BotSwitcherComponent implements OnInit {
   onClickOutside(event: Event) {
     if (!this.elRef.nativeElement.contains(event.target)) {
       this.showPanel.set(false);
-      this.showCreateForm.set(false);
+    }
+  }
+
+  @HostListener('document:keydown.escape')
+  onEscape() {
+    if (this.showModal()) {
+      this.closeModal();
+    } else if (this.showPanel()) {
+      this.showPanel.set(false);
     }
   }
 
   togglePanel() {
     this.showPanel.update((v) => !v);
-    if (!this.showPanel()) {
-      this.showCreateForm.set(false);
-    }
   }
 
   select(t: any) {
@@ -432,8 +541,22 @@ export class BotSwitcherComponent implements OnInit {
     this.selectedId.set(t.id);
     this.selectedName.set(t.botName || t.name);
     this.showPanel.set(false);
-    this.showCreateForm.set(false);
     this.botChanged.emit(t);
+  }
+
+  openCreateModal() {
+    this.showPanel.set(false);
+    this.newBotName = '';
+    this.newBotSlug = '';
+    this.createError.set('');
+    this.showModal.set(true);
+  }
+
+  closeModal() {
+    this.showModal.set(false);
+    this.newBotName = '';
+    this.newBotSlug = '';
+    this.createError.set('');
   }
 
   generateSlug() {
@@ -456,9 +579,7 @@ export class BotSwitcherComponent implements OnInit {
     this.api.createTenant({ name, slug }).subscribe({
       next: async (res) => {
         this.creating.set(false);
-        this.showCreateForm.set(false);
-        this.newBotName = '';
-        this.newBotSlug = '';
+        this.closeModal();
 
         // Reload tenants and select the new one
         await this.tenantService.reload();
