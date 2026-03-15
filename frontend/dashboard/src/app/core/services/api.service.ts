@@ -60,4 +60,53 @@ export class ApiService {
       { query },
     );
   }
+
+  // CRM
+  getLeads(tenantId: string, status?: string) {
+    const params: any = {};
+    if (status) params.status = status;
+    return this.http.get<{ leads: any[]; counts: Record<string, number> }>(
+      `${this.baseUrl}/tenant/${tenantId}/crm/leads`,
+      { params },
+    );
+  }
+
+  updateLead(tenantId: string, leadId: string, data: { status: string }) {
+    return this.http.patch<{ lead: any }>(
+      `${this.baseUrl}/tenant/${tenantId}/crm/leads/${leadId}`,
+      data,
+    );
+  }
+
+  getAppointments(tenantId: string, status?: string) {
+    const params: any = {};
+    if (status) params.status = status;
+    return this.http.get<{ appointments: any[]; counts: Record<string, number> }>(
+      `${this.baseUrl}/tenant/${tenantId}/crm/appointments`,
+      { params },
+    );
+  }
+
+  updateAppointment(tenantId: string, appointmentId: string, data: { status: string }) {
+    return this.http.patch<{ appointment: any }>(
+      `${this.baseUrl}/tenant/${tenantId}/crm/appointments/${appointmentId}`,
+      data,
+    );
+  }
+
+  // Analytics
+  getAnalytics(tenantId: string, days = 30) {
+    return this.http.get<{
+      totalMessages: number;
+      incoming: number;
+      outgoing: number;
+      aiResponses: number;
+      uniqueContacts: number;
+      messagesPerDay: { date: string; incoming: number; outgoing: number }[];
+      topTools: { name: string; count: number }[];
+      topIntents: { name: string; count: number }[];
+    }>(`${this.baseUrl}/tenant/${tenantId}/analytics/overview`, {
+      params: { days: days.toString() },
+    });
+  }
 }

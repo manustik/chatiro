@@ -5,15 +5,19 @@ import { AuthModule } from './modules/auth';
 import { TenantModule } from './modules/tenant';
 import { WhatsAppBffModule } from './modules/whatsapp';
 import { KnowledgeBffModule } from './modules/knowledge';
+import { CrmModule } from './modules/crm';
+import { AnalyticsModule } from './modules/analytics';
 
 @Module({
   imports: [
-    ConfigModule.forRoot({ isGlobal: true }),
+    ConfigModule.forRoot({ isGlobal: true, envFilePath: '../../.env' }),
     PrismaModule,
     AuthModule,
     TenantModule,
     WhatsAppBffModule,
     KnowledgeBffModule,
+    CrmModule,
+    AnalyticsModule,
   ],
 })
 export class AppModule {}
