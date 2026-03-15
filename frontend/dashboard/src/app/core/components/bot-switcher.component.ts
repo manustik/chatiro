@@ -404,6 +404,12 @@ export class BotSwitcherComponent implements OnInit {
       this.selectedName.set(selected.botName || selected.name);
       this.botChanged.emit(selected);
     }
+
+    // If newBot query param is present, open the create form
+    if (this.route.snapshot.queryParamMap.has('newBot')) {
+      this.showPanel.set(true);
+      this.showCreateForm.set(true);
+    }
   }
 
   @HostListener('document:click', ['$event'])

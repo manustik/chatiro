@@ -70,7 +70,7 @@ import { ApiService } from '../core/services/api.service';
         <div class="section">
           <div class="section-header">
             <h2>Tus chatbots</h2>
-            <a routerLink="/bot-config" class="btn-outline-sm">
+            <a routerLink="/bot-config" [queryParams]="{ newBot: true }" class="btn-outline-sm">
               <lucide-icon [img]="PlusIcon" [size]="14"></lucide-icon>
               Nuevo bot
             </a>

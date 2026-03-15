@@ -71,7 +71,7 @@ import { AuthService } from '../core/services/auth.service';
             <div class="usage-section">
               <div class="usage-header">
                 <span>Mensajes este mes</span>
-                <span class="usage-count">{{ tenant().messagesUsed }} / {{ tenant().messagesPerMonth }}</span>
+                <span class="usage-count">{{ totalMessagesUsed() }} / {{ tenant().messagesPerMonth }}</span>
               </div>
               <div class="usage-bar">
                 <div class="usage-fill" [style.width.%]="usagePercent()" [class.warning]="usagePercent() > 80" [class.danger]="usagePercent() > 95"></div>
@@ -327,6 +327,7 @@ export class SettingsComponent implements OnInit {
   auth = inject(AuthService);
 
   tenant = signal<any>(null);
+  tenants = signal<any[]>([]);
 
   BuildingIcon = Building2;
   CreditCardIcon = CreditCard;
@@ -353,21 +354,27 @@ export class SettingsComponent implements OnInit {
     return plan || 'Free';
   };
 
+  totalMessagesUsed = () =>
+    this.tenants().reduce((sum, t) => sum + (t.messagesUsed || 0), 0);
+
   usagePercent = () => {
     const t = this.tenant();
     if (!t || !t.messagesPerMonth) return 0;
-    return Math.min((t.messagesUsed / t.messagesPerMonth) * 100, 100);
+    return Math.min((this.totalMessagesUsed() / t.messagesPerMonth) * 100, 100);
   };
 
   remainingMessages = () => {
     const t = this.tenant();
     if (!t) return 0;
-    return Math.max(t.messagesPerMonth - t.messagesUsed, 0);
+    return Math.max(t.messagesPerMonth - this.totalMessagesUsed(), 0);
   };
 
   ngOnInit() {
     this.api.getMyTenant().subscribe({
-      next: (res) => this.tenant.set(res.tenant),
+      next: (res) => {
+        this.tenant.set(res.tenant);
+        this.tenants.set(res.tenants || []);
+      },
     });
   }
 }
