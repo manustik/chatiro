@@ -5,7 +5,7 @@ import { ChatModule } from './modules/chat';
 
 @Module({
   imports: [
-    ConfigModule.forRoot({ isGlobal: true }),
+    ConfigModule.forRoot({ isGlobal: true, envFilePath: '../../.env' }),
     PrismaModule,
     ChatModule,
   ],

@@ -6,7 +6,7 @@ import { KnowledgeModule } from './modules/knowledge';
 
 @Module({
   imports: [
-    ConfigModule.forRoot({ isGlobal: true }),
+    ConfigModule.forRoot({ isGlobal: true, envFilePath: '../../.env' }),
     PrismaModule,
     WhatsAppModule,
     KnowledgeModule,
