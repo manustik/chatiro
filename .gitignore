@@ -37,6 +37,9 @@ docker/data/
 # Scripts with secrets
 scripts/create-clickup-tasks.py
 
+# Test docs
+test-docs/
+
 # Misc
 *.tgz
 .cache/
