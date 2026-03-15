@@ -90,9 +90,9 @@ Un negocio se registra, configura su bot (nombre, descripcion, sector), sube doc
 - [ ] Historial completo de mensajes
 
 ### Contactos / CRM
+- [x] Leads capturados por el bot (filtros por estado, cambio de estado)
+- [x] Citas solicitadas por el bot (filtros por estado, cambio de estado)
 - [ ] Lista de contactos (desde WhatsApp)
-- [ ] Leads capturados por el bot
-- [ ] Calendario de citas
 - [ ] Historial de interacciones por contacto
 
 ### Campanas (Professional+)
@@ -108,10 +108,12 @@ Un negocio se registra, configura su bot (nombre, descripcion, sector), sube doc
 - [ ] Editor visual de flujos
 - [ ] Plantillas predefinidas
 
-### Analytics
-- [ ] Mensajes por dia/semana/mes (grafica)
+### Analytics (solo planes de pago)
+- [x] Metricas: total mensajes, entrantes, salientes, respuestas IA, contactos unicos
+- [x] Grafica de mensajes por dia (barras CSS, periodos 7/30/90 dias)
+- [x] Top herramientas usadas y top intenciones detectadas
+- [x] Gate de plan gratuito (muestra mensaje de upgrade)
 - [ ] Tasa de resolucion del bot vs handoff humano
-- [ ] Preguntas mas frecuentes
 - [ ] Tiempo medio de respuesta
 
 ### Billing
@@ -184,31 +186,54 @@ Un negocio se registra, configura su bot (nombre, descripcion, sector), sube doc
 
 ---
 
+## Cuentas de prueba (seed)
+
+Generadas con `pnpm --filter @chatiro/platform seed:all-plans`. Cada cuenta tiene un negocio con un plan diferente.
+
+| Plan | Email | Password | Negocio |
+|------|-------|----------|---------|
+| FREE_TRIAL | free@chatiro.dev | REDACTED_SEED_PASSWORD | Peluqueria Luna |
+| STARTER | starter@chatiro.dev | REDACTED_SEED_PASSWORD | Clinica Dental Sonrie |
+| PROFESSIONAL | pro@chatiro.dev | REDACTED_SEED_PASSWORD | Gimnasio PowerFit |
+| ENTERPRISE | enterprise@chatiro.dev | REDACTED_SEED_PASSWORD | Hotel Costa Azul |
+
+> **Nota**: Ejecutar el seed borra todos los datos existentes y crea usuarios nuevos en Supabase Auth.
+
+---
+
 ## Variables de entorno
 
-### Platform (.env)
+Archivo unico en la raiz del proyecto: `/.env` (ver `.env.example`).
+
+Todos los servicios leen del mismo `.env` root:
+- NestJS: via `ConfigModule.forRoot({ envFilePath: '../../.env' })`
+- Prisma: via `dotenv -e ../../.env` en los scripts npm
+- Seeds: via `dotenv.config({ path: '../../../../.env' })`
+
+### Variables principales
+
 ```
-DATABASE_URL=postgresql://...
-DIRECT_URL=postgresql://...
+# Supabase
+SUPABASE_URL=https://...
+SUPABASE_ANON_KEY=...
+SUPABASE_SERVICE_ROLE_KEY=...  # solo para seeds/admin
+
+# Database
+DATABASE_URL=postgresql://...  # pgbouncer (port 6543)
+DIRECT_URL=postgresql://...    # directo (port 5432, migraciones)
+
+# AI
+OPENAI_API_KEY=...             # embeddings (platform)
+OPENROUTER_API_KEY=...         # chat completion (sentinel)
+AI_MODEL=...                   # modelo del bot-engine
+
+# WhatsApp
 EVOLUTION_API_URL=http://localhost:8080
 EVOLUTION_API_KEY=...
-OPENAI_API_KEY=...  # para embeddings
-```
 
-### BFF SaaS (.env)
-```
-DATABASE_URL=postgresql://...
-DIRECT_URL=postgresql://...
-PLATFORM_URL=http://localhost:3010/api/v1
-SUPABASE_URL=https://...
-SUPABASE_KEY=...
-```
-
-### Bot Engine (.env)
-```
-DATABASE_URL=postgresql://...
-DIRECT_URL=postgresql://...
-PLATFORM_URL=http://localhost:3010
+# Services
+PLATFORM_URL=http://localhost:3011
+BOT_ENGINE_URL=http://localhost:3030
+BFF_SAAS_URL=http://localhost:3020
 SENTINEL_AI_URL=http://localhost:5002
-AI_MODEL=google/gemma-3-4b-it:free
 ```
