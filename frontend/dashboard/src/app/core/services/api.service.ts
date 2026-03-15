@@ -9,7 +9,7 @@ export class ApiService {
 
   // Tenant
   getMyTenant() {
-    return this.http.get<{ tenant: any }>(`${this.baseUrl}/tenant/me`);
+    return this.http.get<{ tenant: any; tenants: any[] }>(`${this.baseUrl}/tenant/me`);
   }
 
   createTenant(data: { name: string; slug: string }) {
@@ -27,30 +27,37 @@ export class ApiService {
   }
 
   // WhatsApp
-  getWhatsAppQr() {
-    return this.http.get<{ qrCode: string }>(`${this.baseUrl}/tenant/whatsapp/connect`);
+  getWhatsAppQr(tenantId: string) {
+    return this.http.get<{ qrCode: string }>(`${this.baseUrl}/tenant/${tenantId}/whatsapp/connect`);
   }
 
-  getWhatsAppStatus() {
-    return this.http.get<{ status: string; phoneNumber?: string }>(`${this.baseUrl}/tenant/whatsapp/status`);
+  getWhatsAppStatus(tenantId: string) {
+    return this.http.get<{ status: string; phoneNumber?: string }>(`${this.baseUrl}/tenant/${tenantId}/whatsapp/status`);
   }
 
-  disconnectWhatsApp() {
-    return this.http.delete<{ ok: boolean }>(`${this.baseUrl}/tenant/whatsapp/disconnect`);
+  disconnectWhatsApp(tenantId: string) {
+    return this.http.delete<{ ok: boolean }>(`${this.baseUrl}/tenant/${tenantId}/whatsapp/disconnect`);
   }
 
   // Knowledge Base
-  uploadKnowledgeDoc(file: File) {
+  uploadKnowledgeDoc(tenantId: string, file: File) {
     const formData = new FormData();
     formData.append('file', file);
-    return this.http.post<{ document: any }>(`${this.baseUrl}/tenant/knowledge/upload`, formData);
+    return this.http.post<{ document: any }>(`${this.baseUrl}/tenant/${tenantId}/knowledge/upload`, formData);
   }
 
-  getKnowledgeDocs() {
-    return this.http.get<{ documents: any[] }>(`${this.baseUrl}/tenant/knowledge`);
+  getKnowledgeDocs(tenantId: string) {
+    return this.http.get<{ documents: any[] }>(`${this.baseUrl}/tenant/${tenantId}/knowledge`);
   }
 
-  deleteKnowledgeDoc(docId: string) {
-    return this.http.delete<{ ok: boolean }>(`${this.baseUrl}/tenant/knowledge/${docId}`);
+  deleteKnowledgeDoc(tenantId: string, docId: string) {
+    return this.http.delete<{ ok: boolean }>(`${this.baseUrl}/tenant/${tenantId}/knowledge/${docId}`);
+  }
+
+  testKnowledgeSearch(tenantId: string, query: string) {
+    return this.http.post<{ chunks: { id: string; content: string; similarity: number }[] }>(
+      `${this.baseUrl}/tenant/${tenantId}/knowledge/test-search`,
+      { query },
+    );
   }
 }

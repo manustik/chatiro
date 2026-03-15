@@ -4,13 +4,15 @@ import {
   Get,
   Logger,
   NotFoundException,
+  Param,
+  ForbiddenException,
   UseGuards,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { SupabaseGuard, CurrentUser } from '../auth';
 import { PrismaService } from '../../prisma';
 
-@Controller('tenant/whatsapp')
+@Controller('tenant/:tenantId/whatsapp')
 @UseGuards(SupabaseGuard)
 export class WhatsAppBffController {
   private readonly logger = new Logger(WhatsAppBffController.name);
@@ -23,17 +25,22 @@ export class WhatsAppBffController {
     this.platformUrl = this.config.getOrThrow('PLATFORM_URL');
   }
 
-  private async getTenantId(userId: string): Promise<string> {
+  private async verifyOwnership(
+    tenantId: string,
+    userId: string,
+  ): Promise<void> {
     const tenant = await this.prisma.tenant.findFirst({
-      where: { ownerId: userId },
+      where: { id: tenantId, ownerId: userId },
     });
-    if (!tenant) throw new NotFoundException('Tenant not found');
-    return tenant.id;
+    if (!tenant) throw new ForbiddenException('Tenant not found or not owned');
   }
 
   @Get('connect')
-  async getQrCode(@CurrentUser('id') userId: string) {
-    const tenantId = await this.getTenantId(userId);
+  async getQrCode(
+    @Param('tenantId') tenantId: string,
+    @CurrentUser('id') userId: string,
+  ) {
+    await this.verifyOwnership(tenantId, userId);
 
     const res = await fetch(
       `${this.platformUrl}/api/v1/whatsapp/connect/${tenantId}/qr`,
@@ -47,8 +54,11 @@ export class WhatsAppBffController {
   }
 
   @Get('status')
-  async getStatus(@CurrentUser('id') userId: string) {
-    const tenantId = await this.getTenantId(userId);
+  async getStatus(
+    @Param('tenantId') tenantId: string,
+    @CurrentUser('id') userId: string,
+  ) {
+    await this.verifyOwnership(tenantId, userId);
 
     const res = await fetch(
       `${this.platformUrl}/api/v1/whatsapp/connect/${tenantId}/status`,
@@ -62,8 +72,11 @@ export class WhatsAppBffController {
   }
 
   @Delete('disconnect')
-  async disconnect(@CurrentUser('id') userId: string) {
-    const tenantId = await this.getTenantId(userId);
+  async disconnect(
+    @Param('tenantId') tenantId: string,
+    @CurrentUser('id') userId: string,
+  ) {
+    await this.verifyOwnership(tenantId, userId);
 
     const res = await fetch(
       `${this.platformUrl}/api/v1/whatsapp/connect/${tenantId}`,

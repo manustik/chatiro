@@ -1,4 +1,4 @@
-import { Injectable, inject, signal } from '@angular/core';
+import { Injectable, inject, signal, computed } from '@angular/core';
 import { HttpErrorResponse } from '@angular/common/http';
 import { firstValueFrom } from 'rxjs';
 import { ApiService } from './api.service';
@@ -6,37 +6,66 @@ import { ApiService } from './api.service';
 @Injectable({ providedIn: 'root' })
 export class TenantService {
   private api = inject(ApiService);
-  private _tenant = signal<any | null>(null);
+  private _tenants = signal<any[]>([]);
+  private _selectedId = signal<string | null>(null);
   private _checked = false;
 
-  readonly tenant = this._tenant.asReadonly();
+  readonly tenants = this._tenants.asReadonly();
+  readonly selectedTenant = computed(() => {
+    const id = this._selectedId();
+    return this._tenants().find((t) => t.id === id) || null;
+  });
+
+  /** Backwards compatible — returns first tenant or selected */
+  readonly tenant = computed(() => {
+    return this.selectedTenant() || this._tenants()[0] || null;
+  });
 
   get isChecked(): boolean {
     return this._checked;
   }
 
   async loadTenant(): Promise<any | null> {
-    if (this._checked) return this._tenant();
+    if (this._checked) return this.tenant();
 
     try {
-      const { tenant } = await firstValueFrom(this.api.getMyTenant());
-      this._tenant.set(tenant);
+      const res = await firstValueFrom(this.api.getMyTenant());
+      const tenants = res.tenants || (res.tenant ? [res.tenant] : []);
+      this._tenants.set(tenants);
       this._checked = true;
+
+      // Restore selection from localStorage or default to first
+      const savedId = localStorage.getItem('chatiro:selectedTenant');
+      if (savedId && tenants.some((t: any) => t.id === savedId)) {
+        this._selectedId.set(savedId);
+      } else if (tenants.length) {
+        this._selectedId.set(tenants[0].id);
+      }
     } catch (err) {
       if (err instanceof HttpErrorResponse && err.status === 404) {
-        // Server confirmed: no tenant exists
-        this._tenant.set(null);
+        this._tenants.set([]);
         this._checked = true;
       }
-      // Network error or server down — don't cache, retry next time
     }
 
-    return this._tenant();
+    return this.tenant();
   }
 
-  /** Force reload after creating a tenant (e.g. onboarding) */
+  selectTenant(tenantId: string) {
+    this._selectedId.set(tenantId);
+    localStorage.setItem('chatiro:selectedTenant', tenantId);
+  }
+
+  /** Force reload after creating a tenant */
   invalidate() {
     this._checked = false;
-    this._tenant.set(null);
+    this._tenants.set([]);
+    this._selectedId.set(null);
+  }
+
+  /** Reload tenants from API without resetting selection */
+  async reload() {
+    this._checked = false;
+    await this.loadTenant();
   }
 }

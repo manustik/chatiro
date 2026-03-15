@@ -22,9 +22,9 @@ export class TenantController {
   @Get('me')
   @UseGuards(SupabaseGuard)
   async getMyTenant(@CurrentUser('id') userId: string) {
-    const tenant = await this.tenantService.findByOwner(userId);
-    if (!tenant) return { tenant: null };
-    return { tenant };
+    const tenants = await this.tenantService.findAllByOwner(userId);
+    if (!tenants.length) return { tenant: null, tenants: [] };
+    return { tenant: tenants[0], tenants };
   }
 
   @Post()

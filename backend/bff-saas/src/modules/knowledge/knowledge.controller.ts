@@ -1,12 +1,12 @@
 import {
+  Body,
   Controller,
   Delete,
   Get,
   Logger,
-  NotFoundException,
   Param,
   Post,
-  Req,
+  ForbiddenException,
   UseGuards,
   UseInterceptors,
   UploadedFile,
@@ -17,11 +17,12 @@ import { ConfigService } from '@nestjs/config';
 import { SupabaseGuard, CurrentUser } from '../auth';
 import { PrismaService } from '../../prisma';
 
-@Controller('tenant/knowledge')
+@Controller('tenant/:tenantId/knowledge')
 @UseGuards(SupabaseGuard)
 export class KnowledgeBffController {
   private readonly logger = new Logger(KnowledgeBffController.name);
   private readonly platformUrl: string;
+  private searchRateLimit = new Map<string, number[]>();
 
   constructor(
     private prisma: PrismaService,
@@ -30,21 +31,24 @@ export class KnowledgeBffController {
     this.platformUrl = this.config.getOrThrow('PLATFORM_URL');
   }
 
-  private async getTenantId(userId: string): Promise<string> {
+  private async verifyOwnership(
+    tenantId: string,
+    userId: string,
+  ): Promise<void> {
     const tenant = await this.prisma.tenant.findFirst({
-      where: { ownerId: userId },
+      where: { id: tenantId, ownerId: userId },
     });
-    if (!tenant) throw new NotFoundException('Tenant not found');
-    return tenant.id;
+    if (!tenant) throw new ForbiddenException('Tenant not found or not owned');
   }
 
   @Post('upload')
   @UseInterceptors(
     FileInterceptor('file', {
-      limits: { fileSize: 10 * 1024 * 1024 }, // 10 MB
+      limits: { fileSize: 10 * 1024 * 1024 },
     }),
   )
   async upload(
+    @Param('tenantId') tenantId: string,
     @CurrentUser('id') userId: string,
     @UploadedFile() file: Express.Multer.File,
   ) {
@@ -52,9 +56,8 @@ export class KnowledgeBffController {
       throw new BadRequestException('No file provided');
     }
 
-    const tenantId = await this.getTenantId(userId);
+    await this.verifyOwnership(tenantId, userId);
 
-    // Forward file to Platform as multipart
     const formData = new FormData();
     formData.append(
       'file',
@@ -76,8 +79,11 @@ export class KnowledgeBffController {
   }
 
   @Get()
-  async list(@CurrentUser('id') userId: string) {
-    const tenantId = await this.getTenantId(userId);
+  async list(
+    @Param('tenantId') tenantId: string,
+    @CurrentUser('id') userId: string,
+  ) {
+    await this.verifyOwnership(tenantId, userId);
 
     const res = await fetch(
       `${this.platformUrl}/api/v1/knowledge/${tenantId}`,
@@ -92,10 +98,11 @@ export class KnowledgeBffController {
 
   @Delete(':documentId')
   async delete(
-    @CurrentUser('id') userId: string,
+    @Param('tenantId') tenantId: string,
     @Param('documentId') documentId: string,
+    @CurrentUser('id') userId: string,
   ) {
-    const tenantId = await this.getTenantId(userId);
+    await this.verifyOwnership(tenantId, userId);
 
     const res = await fetch(
       `${this.platformUrl}/api/v1/knowledge/${tenantId}/${documentId}`,
@@ -104,6 +111,41 @@ export class KnowledgeBffController {
     if (!res.ok) {
       this.logger.error(`Platform delete error: ${res.status}`);
       throw new Error('Failed to delete document');
+    }
+
+    return res.json();
+  }
+
+  @Post('test-search')
+  async testSearch(
+    @Param('tenantId') tenantId: string,
+    @CurrentUser('id') userId: string,
+    @Body() body: { query: string },
+  ) {
+    if (!body.query?.trim()) {
+      throw new BadRequestException('query is required');
+    }
+
+    // Rate limit: max 10 searches per minute per user
+    const now = Date.now();
+    const timestamps = this.searchRateLimit.get(userId) || [];
+    const recent = timestamps.filter((t) => now - t < 60_000);
+    if (recent.length >= 10) {
+      throw new BadRequestException(
+        'Too many searches. Try again in a minute.',
+      );
+    }
+    recent.push(now);
+    this.searchRateLimit.set(userId, recent);
+
+    await this.verifyOwnership(tenantId, userId);
+
+    const res = await fetch(
+      `${this.platformUrl}/api/v1/knowledge/${tenantId}/search?query=${encodeURIComponent(body.query)}&topK=5`,
+    );
+    if (!res.ok) {
+      this.logger.error(`Platform search error: ${res.status}`);
+      throw new Error('Failed to search knowledge base');
     }
 
     return res.json();

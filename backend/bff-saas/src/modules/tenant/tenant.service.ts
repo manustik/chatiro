@@ -16,6 +16,13 @@ export class TenantService {
     });
   }
 
+  async findAllByOwner(ownerId: string) {
+    return this.prisma.tenant.findMany({
+      where: { ownerId },
+      orderBy: { createdAt: 'asc' },
+    });
+  }
+
   async findBySlug(slug: string) {
     return this.prisma.tenant.findUnique({
       where: { slug },
