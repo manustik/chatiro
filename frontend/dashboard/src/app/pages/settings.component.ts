@@ -1,12 +1,14 @@
 import { Component, inject, signal, OnInit } from '@angular/core';
+import { FormsModule } from '@angular/forms';
 import { MatSnackBar, MatSnackBarModule } from '@angular/material/snack-bar';
-import { LucideAngularModule, Building2, CreditCard, User, Lock, LogOut, Trash2 } from 'lucide-angular';
+import { LucideAngularModule, Building2, CreditCard, User, Lock, LogOut, Trash2, Check } from 'lucide-angular';
 import { ApiService } from '../core/services/api.service';
 import { AuthService } from '../core/services/auth.service';
+import { TenantService } from '../core/services/tenant.service';
 
 @Component({
   selector: 'app-settings',
-  imports: [MatSnackBarModule, LucideAngularModule],
+  imports: [FormsModule, MatSnackBarModule, LucideAngularModule],
   template: `
     <div class="page">
       <h1>Ajustes</h1>
@@ -38,8 +40,23 @@ import { AuthService } from '../core/services/auth.service';
             </div>
             <div class="form-row">
               <div class="form-group">
-                <label>Idioma</label>
-                <input type="text" class="input" [value]="tenant().language || 'es'" disabled>
+                <label>Idioma del bot</label>
+                <div class="language-row">
+                  <select class="input select" [(ngModel)]="selectedLanguage">
+                    <option value="es">Espanol</option>
+                    <option value="en">English</option>
+                    <option value="fr">Francais</option>
+                    <option value="pt">Portugues</option>
+                    <option value="de">Deutsch</option>
+                    <option value="it">Italiano</option>
+                  </select>
+                  @if (selectedLanguage !== tenant().language) {
+                    <button class="btn-save-lang" (click)="saveLanguage()">
+                      <lucide-icon [img]="CheckIcon" [size]="16"></lucide-icon>
+                      Guardar
+                    </button>
+                  }
+                </div>
               </div>
             </div>
           </div>
@@ -118,10 +135,25 @@ import { AuthService } from '../core/services/auth.service';
               <h3>Zona de peligro</h3>
             </div>
             <p class="danger-desc">Eliminar tu cuenta borrara todos tus datos, conversaciones y configuracion del bot de forma permanente.</p>
-            <button class="btn-danger" disabled>
-              <lucide-icon [img]="TrashIcon" [size]="16"></lucide-icon>
-              Eliminar cuenta — proximamente
-            </button>
+            @if (!confirmDelete()) {
+              <button class="btn-danger" (click)="confirmDelete.set(true)">
+                <lucide-icon [img]="TrashIcon" [size]="16"></lucide-icon>
+                Eliminar cuenta
+              </button>
+            } @else {
+              <div class="confirm-delete">
+                <p class="confirm-text">Escribe <strong>{{ tenant().slug }}</strong> para confirmar:</p>
+                <input type="text" class="input delete-input" [(ngModel)]="deleteConfirmText" placeholder="Escribe el slug aqui">
+                <div class="confirm-actions">
+                  <button class="btn-secondary" (click)="confirmDelete.set(false); deleteConfirmText = ''">Cancelar</button>
+                  <button class="btn-danger"
+                    [disabled]="deleteConfirmText !== tenant().slug || deleting()"
+                    (click)="onDeleteAccount()">
+                    @if (deleting()) { Eliminando... } @else { Confirmar eliminacion }
+                  </button>
+                </div>
+              </div>
+            }
           </div>
         </section>
       } @else {
@@ -207,6 +239,50 @@ import { AuthService } from '../core/services/auth.service';
     }
 
     .hint { display: block; font-size: 12px; color: var(--text-muted); margin-top: 4px; }
+
+    .select {
+      appearance: none;
+      cursor: pointer;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%23666' stroke-width='2'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+      background-repeat: no-repeat;
+      background-position: right 12px center;
+      padding-right: 32px;
+    }
+
+    .language-row {
+      display: flex;
+      gap: 10px;
+      align-items: center;
+    }
+
+    .btn-save-lang {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 10px 16px;
+      border: none;
+      border-radius: var(--radius-sm);
+      background: var(--accent);
+      color: white;
+      font-family: var(--font);
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.2s;
+      white-space: nowrap;
+
+      &:hover { opacity: 0.85; }
+    }
+
+    .confirm-delete {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .confirm-text { font-size: 13px; color: var(--text-secondary); margin: 0; }
+    .confirm-text strong { color: var(--danger); }
+    .delete-input { max-width: 300px; }
+    .confirm-actions { display: flex; gap: 10px; }
 
     /* Plan section */
     .plan-info {
@@ -324,10 +400,15 @@ import { AuthService } from '../core/services/auth.service';
 export class SettingsComponent implements OnInit {
   private api = inject(ApiService);
   private snack = inject(MatSnackBar);
+  private tenantService = inject(TenantService);
   auth = inject(AuthService);
 
   tenant = signal<any>(null);
   tenants = signal<any[]>([]);
+  confirmDelete = signal(false);
+  deleting = signal(false);
+  selectedLanguage = 'es';
+  deleteConfirmText = '';
 
   BuildingIcon = Building2;
   CreditCardIcon = CreditCard;
@@ -335,6 +416,7 @@ export class SettingsComponent implements OnInit {
   LockIcon = Lock;
   LogOutIcon = LogOut;
   TrashIcon = Trash2;
+  CheckIcon = Check;
 
   planClass = () => {
     const plan = this.tenant()?.plan;
@@ -374,6 +456,35 @@ export class SettingsComponent implements OnInit {
       next: (res) => {
         this.tenant.set(res.tenant);
         this.tenants.set(res.tenants || []);
+        this.selectedLanguage = res.tenant?.language || 'es';
+      },
+    });
+  }
+
+  saveLanguage() {
+    const t = this.tenant();
+    if (!t) return;
+    this.api.updateTenantConfig(t.id, { language: this.selectedLanguage }).subscribe({
+      next: (res) => {
+        this.tenant.set(res.tenant);
+        this.snack.open('Idioma actualizado', '', { duration: 2000 });
+      },
+    });
+  }
+
+  onDeleteAccount() {
+    const t = this.tenant();
+    if (!t || this.deleteConfirmText !== t.slug) return;
+    this.deleting.set(true);
+    this.api.deleteTenant(t.id).subscribe({
+      next: () => {
+        this.tenantService.invalidate();
+        this.snack.open('Cuenta eliminada', '', { duration: 2000 });
+        this.auth.signOut();
+      },
+      error: () => {
+        this.deleting.set(false);
+        this.snack.open('Error al eliminar la cuenta', '', { duration: 3000 });
       },
     });
   }

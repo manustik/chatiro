@@ -103,6 +103,7 @@ export class TenantService {
       businessHours?: Record<string, any>;
       faqContent?: string;
       sector?: string;
+      language?: string;
     },
   ) {
     const tenant = await this.prisma.tenant.findFirst({
@@ -120,6 +121,18 @@ export class TenantService {
 
   getPlanLimits(plan: string) {
     return PLAN_LIMITS[plan] ?? PLAN_LIMITS.FREE_TRIAL;
+  }
+
+  async deleteTenant(id: string, ownerId: string) {
+    const tenant = await this.prisma.tenant.findFirst({
+      where: { id, ownerId },
+    });
+    if (!tenant) {
+      throw new NotFoundException('Tenant not found');
+    }
+
+    // Cascade delete handles conversations, messages, tools, etc.
+    await this.prisma.tenant.delete({ where: { id } });
   }
 
   async isSlugAvailable(slug: string): Promise<boolean> {

@@ -26,6 +26,10 @@ export class ApiService {
     });
   }
 
+  deleteTenant(tenantId: string) {
+    return this.http.delete<{ ok: boolean }>(`${this.baseUrl}/tenant/${tenantId}`);
+  }
+
   // WhatsApp
   getWhatsAppQr(tenantId: string) {
     return this.http.get<{ qrCode: string }>(`${this.baseUrl}/tenant/${tenantId}/whatsapp/connect`);

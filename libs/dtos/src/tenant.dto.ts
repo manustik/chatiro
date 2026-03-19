@@ -27,5 +27,6 @@ export const UpdateTenantConfigSchema = z.object({
     .optional(),
   faqContent: z.string().max(10000).optional(),
   sector: z.string().max(100).optional(),
+  language: z.string().max(5).optional(),
 });
 export type UpdateTenantConfigDto = z.infer<typeof UpdateTenantConfigSchema>;

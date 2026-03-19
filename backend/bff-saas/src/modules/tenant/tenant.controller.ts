@@ -1,6 +1,7 @@
 import {
   Body,
   Controller,
+  Delete,
   Get,
   Param,
   Patch,
@@ -62,5 +63,15 @@ export class TenantController {
   async checkSlug(@Query('slug') slug: string) {
     const available = await this.tenantService.isSlugAvailable(slug);
     return { slug, available };
+  }
+
+  @Delete(':id')
+  @UseGuards(SupabaseGuard)
+  async deleteTenant(
+    @CurrentUser('id') userId: string,
+    @Param('id') tenantId: string,
+  ) {
+    await this.tenantService.deleteTenant(tenantId, userId);
+    return { ok: true };
   }
 }
