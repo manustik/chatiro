@@ -76,18 +76,37 @@ Un negocio se registra, configura su bot (nombre, descripcion, sector), sube doc
 
 ### Ajustes
 - [x] Perfil del negocio (nombre, slug, idioma)
+- [x] Selector de idioma del bot (es, en, fr, pt, de, it)
 - [x] Plan y uso (barra de progreso, mensajes restantes)
+- [x] Eliminar cuenta (con confirmacion de slug + cascade delete)
 - [x] Cerrar sesion
+
+### Inbox / Conversaciones
+- [x] Lista de conversaciones con busqueda y filtros (abiertas/cerradas)
+- [x] Chat con burbujas (incoming/outgoing), badge AI en respuestas del bot
+- [x] Enviar mensajes manualmente desde el dashboard (handoff humano)
+- [x] Toggle bot activo/pausado por conversacion
+- [x] Cerrar/reabrir conversaciones
+- [x] Scroll infinito hacia arriba para historial
+- [x] Polling cada 5s para mensajes nuevos (indicador visual)
+- [x] Responsive mobile (sidebar + chat toggle)
+
+### Metering y limites
+- [x] Pool de mensajes compartido entre bots (messagesUsed/messagesPerMonth)
+- [x] Bloqueo automatico en Platform cuando se alcanza el limite
+- [x] Banner de advertencia en dashboard al 80% y 100% del limite
+- [x] Error handling en inbox cuando WhatsApp no conectado
+- [ ] Reset mensual automatico del contador (requiere cron job)
+
+### Seeds
+- [x] `pnpm seed` — menu interactivo con 4 presets
+- [x] `pnpm seed:fresh` — 4 cuentas Supabase sin tenants (para onboarding)
+- [x] `pnpm seed:all-plans` — 4 tenants con conversaciones y mensajes de ejemplo
+- [x] Reset completo de Supabase Auth (borra TODOS los usuarios)
 
 ---
 
 ## Funcionalidades pendientes
-
-### Inbox / Conversaciones (Professional+)
-- [ ] Ver conversaciones en tiempo real
-- [ ] Responder manualmente (handoff humano)
-- [ ] Asignar conversaciones a agentes
-- [ ] Historial completo de mensajes
 
 ### Contactos / CRM
 - [x] Leads capturados por el bot (filtros por estado, cambio de estado)
@@ -188,7 +207,7 @@ Un negocio se registra, configura su bot (nombre, descripcion, sector), sube doc
 
 ## Cuentas de prueba (seed)
 
-Generadas con `pnpm --filter @chatiro/platform seed:all-plans`. Cada cuenta tiene un negocio con un plan diferente.
+Generadas con `pnpm seed:all-plans`. Cada cuenta tiene un negocio con un plan diferente.
 
 | Plan | Email | Password | Negocio |
 |------|-------|----------|---------|
@@ -197,7 +216,9 @@ Generadas con `pnpm --filter @chatiro/platform seed:all-plans`. Cada cuenta tien
 | PROFESSIONAL | pro@chatiro.dev | REDACTED_SEED_PASSWORD | Gimnasio PowerFit |
 | ENTERPRISE | enterprise@chatiro.dev | REDACTED_SEED_PASSWORD | Hotel Costa Azul |
 
-> **Nota**: Ejecutar el seed borra todos los datos existentes y crea usuarios nuevos en Supabase Auth.
+> **Nota**: Ejecutar cualquier seed borra TODOS los datos (BD + usuarios Supabase Auth, incluidas cuentas Google).
+>
+> Presets disponibles: `pnpm seed` (menu interactivo), `pnpm seed:fresh` (solo cuentas, para onboarding), `pnpm seed:all-plans` (cuentas + tenants + conversaciones).
 
 ---
 
