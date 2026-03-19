@@ -1,6 +1,6 @@
 import { Component, inject, signal, computed, OnInit } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { LucideAngularModule, MessageSquare, Wifi, WifiOff, Bot, CreditCard, ArrowUpRight, TrendingUp, Phone, FileText, Plus } from 'lucide-angular';
+import { LucideAngularModule, MessageSquare, Wifi, WifiOff, Bot, CreditCard, ArrowUpRight, TrendingUp, Phone, FileText, Plus, AlertTriangle } from 'lucide-angular';
 import { ApiService } from '../core/services/api.service';
 
 @Component({
@@ -65,6 +65,17 @@ import { ApiService } from '../core/services/api.service';
             </div>
           </div>
         </div>
+
+        @if (messagePercent() >= 80) {
+          <div class="usage-warning" [class.critical]="messagePercent() >= 100">
+            <lucide-icon [img]="WarningIcon" [size]="18"></lucide-icon>
+            @if (messagePercent() >= 100) {
+              <span>Has alcanzado el limite de mensajes de tu plan. El bot no respondera hasta el proximo mes o hasta que mejores tu plan.</span>
+            } @else {
+              <span>Llevas el {{ messagePercent() }}% de tus mensajes mensuales. Considera mejorar tu plan para no quedarte sin servicio.</span>
+            }
+          </div>
+        }
 
         <!-- Bots list -->
         <div class="section">
@@ -271,6 +282,26 @@ import { ApiService } from '../core/services/api.service';
       font-size: 12px;
       color: var(--text-muted);
       margin-top: 4px;
+    }
+
+    .usage-warning {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 14px 18px;
+      margin-top: 20px;
+      border-radius: var(--radius-sm);
+      background: rgba(253, 203, 110, 0.08);
+      border: 1px solid rgba(253, 203, 110, 0.2);
+      color: var(--warning);
+      font-size: 13px;
+      line-height: 1.5;
+
+      &.critical {
+        background: rgba(255, 107, 107, 0.08);
+        border-color: rgba(255, 107, 107, 0.2);
+        color: var(--danger);
+      }
     }
 
     /* Section */
@@ -499,6 +530,8 @@ export class DashboardComponent implements OnInit {
   connectedCount = computed(() =>
     this.tenants().filter((t) => t.whatsappConnected).length,
   );
+
+  WarningIcon = AlertTriangle;
 
   ngOnInit() {
     this.api.getMyTenant().subscribe({
