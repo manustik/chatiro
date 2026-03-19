@@ -1,7 +1,5 @@
 import { Component, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { MatFormFieldModule } from '@angular/material/form-field';
-import { MatInputModule } from '@angular/material/input';
 import { MatSnackBar, MatSnackBarModule } from '@angular/material/snack-bar';
 import { LucideAngularModule, Save, Upload, Trash2, FileText, Search } from 'lucide-angular';
 import { ApiService } from '../core/services/api.service';
@@ -25,7 +23,7 @@ interface SearchResult {
 
 @Component({
   selector: 'app-bot-config',
-  imports: [FormsModule, MatFormFieldModule, MatInputModule, MatSnackBarModule, LucideAngularModule, BotSwitcherComponent],
+  imports: [FormsModule, MatSnackBarModule, LucideAngularModule, BotSwitcherComponent],
   template: `
     <div class="page">
       <div class="page-header">
