@@ -47,22 +47,35 @@ function ask(question: string): Promise<string> {
 }
 
 async function showMenu(): Promise<Preset> {
-  console.log('\nPresets disponibles:\n');
   const entries = Object.entries(PRESETS) as [Preset, { name: string; description: string }][];
 
+  console.log('');
+  console.log('  ┌─────────────────────────────────────────────────────┐');
+  console.log('  │              Selecciona un preset                   │');
+  console.log('  ├─────────────────────────────────────────────────────┤');
+
   entries.forEach(([key, value], i) => {
-    console.log(`  ${i + 1}. ${value.name} — ${value.description}`);
+    const num = `${i + 1}`;
+    const line = `  ${num}. ${value.name}`;
+    const desc = `     ${value.description}`;
+    console.log(`  │  ${line.padEnd(50)}│`);
+    console.log(`  │  \x1b[2m${desc.padEnd(50)}\x1b[0m│`);
+    if (i < entries.length - 1) {
+      console.log('  │                                                     │');
+    }
   });
 
-  const answer = await ask('\nSelecciona un preset (número): ');
+  console.log('  └─────────────────────────────────────────────────────┘');
+
+  const answer = await ask('\n  Opción: ');
   const index = parseInt(answer, 10) - 1;
 
   if (index >= 0 && index < entries.length) {
     return entries[index][0];
   }
 
-  console.log('Opción no válida, usando "empty"');
-  return 'empty';
+  console.log('  Opción no válida, cancelando.');
+  process.exit(0);
 }
 
 // ─────────────────────────────────────────────
@@ -100,11 +113,11 @@ async function main() {
 
     // Confirm
     if (!yes) {
-      const confirm = await ask(
-        '\n⚠️  Esto borrará TODOS los datos. ¿Continuar? (y/N): ',
-      );
+      console.log('');
+      logger.warning('Esto borrará TODOS los datos (BD + usuarios Supabase)');
+      const confirm = await ask('  ¿Continuar? (y/N): ');
       if (confirm.toLowerCase() !== 'y') {
-        console.log('Cancelado.');
+        console.log('  Cancelado.');
         return;
       }
     }

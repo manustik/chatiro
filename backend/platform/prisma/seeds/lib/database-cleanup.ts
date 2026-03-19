@@ -7,6 +7,8 @@ import { logger } from './logger';
 const DELETE_ORDER = [
   'WhatsAppMessageLog',
   'WhatsAppConversation',
+  'KnowledgeChunk',
+  'KnowledgeDocument',
   'TenantTool',
   'TenantApiKey',
   'UsageRecord',

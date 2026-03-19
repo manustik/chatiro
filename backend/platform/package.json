@@ -26,6 +26,7 @@
     "seed": "ts-node prisma/seeds/seed-runner.ts",
     "seed:empty": "ts-node prisma/seeds/seed-runner.ts --preset empty --yes",
     "seed:demo": "ts-node prisma/seeds/seed-runner.ts --preset demo --yes",
+    "seed:fresh": "ts-node prisma/seeds/seed-runner.ts --preset fresh --yes",
     "seed:all-plans": "ts-node prisma/seeds/seed-runner.ts --preset all-plans --yes"
   },
   "dependencies": {
