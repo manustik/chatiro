@@ -123,6 +123,11 @@ model WhatsAppConversation {
   tenant      Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   phoneNumber String
 
+  contactName            String? // pushName from WhatsApp
+  status                 String   @default("open") // open | closed
+  unreadCount            Int      @default(0)
+  assignedTo             String? // future: agent user ID
+
   chatwootConversationId Int?
   chatwootContactId      Int?
   language               String?

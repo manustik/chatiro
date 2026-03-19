@@ -94,6 +94,47 @@ export class ApiService {
     );
   }
 
+  // Inbox
+  getConversations(tenantId: string, status?: string, search?: string) {
+    const params: any = {};
+    if (status) params.status = status;
+    if (search) params.search = search;
+    return this.http.get<{ conversations: any[] }>(
+      `${this.baseUrl}/tenant/${tenantId}/inbox/conversations`,
+      { params },
+    );
+  }
+
+  getMessages(tenantId: string, conversationId: string, cursor?: string) {
+    const params: any = {};
+    if (cursor) params.cursor = cursor;
+    return this.http.get<{ messages: any[]; nextCursor: string | null; conversation: any }>(
+      `${this.baseUrl}/tenant/${tenantId}/inbox/conversations/${conversationId}/messages`,
+      { params },
+    );
+  }
+
+  sendInboxMessage(tenantId: string, conversationId: string, message: string) {
+    return this.http.post<{ message: any }>(
+      `${this.baseUrl}/tenant/${tenantId}/inbox/conversations/${conversationId}/send`,
+      { message },
+    );
+  }
+
+  toggleBot(tenantId: string, conversationId: string, botActive: boolean) {
+    return this.http.patch<{ conversation: any }>(
+      `${this.baseUrl}/tenant/${tenantId}/inbox/conversations/${conversationId}/toggle-bot`,
+      { botActive },
+    );
+  }
+
+  updateConversationStatus(tenantId: string, conversationId: string, status: string) {
+    return this.http.patch<{ conversation: any }>(
+      `${this.baseUrl}/tenant/${tenantId}/inbox/conversations/${conversationId}/status`,
+      { status },
+    );
+  }
+
   // Analytics
   getAnalytics(tenantId: string, days = 30) {
     return this.http.get<{

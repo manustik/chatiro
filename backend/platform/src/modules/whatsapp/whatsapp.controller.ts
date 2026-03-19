@@ -161,15 +161,22 @@ export class WhatsAppController {
     }
 
     // Persist conversation + message
+    const pushName = message.pushName || undefined;
     const conversation = await this.prisma.whatsAppConversation.upsert({
       where: {
         tenantId_phoneNumber: { tenantId: tenant.id, phoneNumber },
       },
-      update: { lastMessageAt: new Date() },
+      update: {
+        lastMessageAt: new Date(),
+        contactName: pushName,
+        unreadCount: { increment: 1 },
+      },
       create: {
         tenantId: tenant.id,
         phoneNumber,
         lastMessageAt: new Date(),
+        contactName: pushName,
+        unreadCount: 1,
       },
     });
 

@@ -20,6 +20,9 @@
     "db:migrate": "pnpm --filter @chatiro/platform prisma:migrate",
     "db:generate": "pnpm --filter @chatiro/platform prisma:generate",
     "db:seed": "pnpm --filter @chatiro/platform prisma:seed",
+    "seed": "pnpm --filter @chatiro/platform seed",
+    "seed:fresh": "pnpm --filter @chatiro/platform seed:fresh",
+    "seed:all-plans": "pnpm --filter @chatiro/platform seed:all-plans",
     "db:studio": "pnpm --filter @chatiro/platform prisma:studio",
     "kill:ports": "/usr/bin/fuser -k 3011/tcp 3020/tcp 3030/tcp 4200/tcp 2>/dev/null; sleep 1; echo 'Ports cleared'"
   },
