@@ -55,6 +55,7 @@ Un negocio se registra, configura su bot (nombre, descripcion, sector), sube doc
 - [x] Busqueda semantica con pgvector (cosine similarity)
 - [x] Test search desde el dashboard (rate limited, sin consumo de mensajes)
 - [x] El bot usa RAG automaticamente via tool `get_business_info`
+- [x] Limite de documentos por plan (Free: 3, Starter: 10, Pro: 50, Enterprise: ilimitado)
 
 ### WhatsApp
 - [x] Conexion via QR (Evolution API)
@@ -111,7 +112,8 @@ Un negocio se registra, configura su bot (nombre, descripcion, sector), sube doc
 ### Contactos / CRM
 - [x] Leads capturados por el bot (filtros por estado, cambio de estado)
 - [x] Citas solicitadas por el bot (filtros por estado, cambio de estado)
-- [ ] Lista de contactos (desde WhatsApp)
+- [x] Lista unificada de contactos (desde conversaciones WhatsApp)
+- [x] Busqueda por nombre/telefono, badges de leads/citas por contacto
 - [ ] Historial de interacciones por contacto
 
 ### Campanas (Professional+)
@@ -130,15 +132,17 @@ Un negocio se registra, configura su bot (nombre, descripcion, sector), sube doc
 ### Analytics (solo planes de pago)
 - [x] Metricas: total mensajes, entrantes, salientes, respuestas IA, contactos unicos
 - [x] Grafica de mensajes por dia (barras CSS, periodos 7/30/90 dias)
-- [x] Top herramientas usadas y top intenciones detectadas
+- [x] Top herramientas usadas y top intenciones detectadas (bot-engine ahora popula toolUsed e intent)
 - [x] Gate de plan gratuito (muestra mensaje de upgrade)
-- [ ] Tasa de resolucion del bot vs handoff humano
-- [ ] Tiempo medio de respuesta
+- [x] Tasa de resolucion del bot vs handoff humano
+- [x] Tiempo medio de respuesta (promedio incoming→outgoing)
 
-### Billing
-- [ ] Integracion con Stripe
-- [ ] Checkout para upgrade de plan
-- [ ] Portal de facturacion
+### Billing (Stripe)
+- [x] Modulo billing con Stripe (checkout, portal, webhooks)
+- [x] UI de upgrade de plan en settings (3 cards: Starter/Professional/Enterprise)
+- [x] Gestion de suscripcion via Stripe Customer Portal
+- [x] Webhook handler: checkout.session.completed, subscription.updated/deleted, invoice.payment_failed
+- [x] Graceful degradation: si `STRIPE_SECRET_KEY` no esta, endpoints devuelven `{ configured: false }`
 - [ ] Bot extra como add-on
 
 ---
@@ -273,4 +277,12 @@ PLATFORM_URL=http://localhost:3011
 BOT_ENGINE_URL=http://localhost:3030
 BFF_SAAS_URL=http://localhost:3020
 SENTINEL_AI_URL=http://localhost:5002
+
+# Stripe (opcional — billing deshabilitado si no se configuran)
+STRIPE_SECRET_KEY=sk_...
+STRIPE_WEBHOOK_SECRET=whsec_...
+STRIPE_PRICE_STARTER=price_...
+STRIPE_PRICE_PROFESSIONAL=price_...
+STRIPE_PRICE_ENTERPRISE=price_...
+FRONTEND_URL=http://localhost:4200
 ```
