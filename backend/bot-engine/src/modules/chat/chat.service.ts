@@ -118,8 +118,11 @@ export class ChatService {
 
     // Handle tool calls
     let finalResponse = aiResponse.content;
+    let toolsUsed: string | null = null;
 
     if (aiResponse.tool_calls?.length) {
+      toolsUsed = aiResponse.tool_calls.map((c: any) => c.function.name).join(',');
+
       const toolResults = await this.executeTools(
         aiResponse.tool_calls,
         tenant,
@@ -142,6 +145,9 @@ export class ChatService {
       return;
     }
 
+    // Derive intent from tool usage
+    const intent = this.deriveIntent(toolsUsed);
+
     // Send response via Platform → Evolution API
     await this.sendResponse(tenant, msg.from, finalResponse);
 
@@ -155,6 +161,8 @@ export class ChatService {
           content: finalResponse,
           messageType: 'text',
           aiResponse: true,
+          toolUsed: toolsUsed,
+          intent,
         },
       }),
       this.prisma.tenant.update({
@@ -162,6 +170,29 @@ export class ChatService {
         data: { messagesUsed: { increment: 1 } },
       }),
     ]);
+
+    // Update incoming message with derived intent
+    await this.prisma.whatsAppMessageLog.updateMany({
+      where: {
+        messageId: msg.messageId,
+        conversationId: BigInt(msg.conversationId),
+      },
+      data: { intent },
+    });
+  }
+
+  private static readonly TOOL_INTENT_MAP: Record<string, string> = {
+    collect_lead: 'lead_capture',
+    book_appointment: 'appointment_booking',
+    get_business_info: 'information_request',
+    get_business_hours: 'hours_inquiry',
+    send_notification: 'notification',
+  };
+
+  private deriveIntent(toolsUsed: string | null): string {
+    if (!toolsUsed) return 'general_conversation';
+    const firstTool = toolsUsed.split(',')[0];
+    return ChatService.TOOL_INTENT_MAP[firstTool] || 'tool_call';
   }
 
   private buildSystemPrompt(tenant: Tenant): string {

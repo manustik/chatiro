@@ -66,12 +66,13 @@ describe('ChatService', () => {
         {
           provide: PrismaService,
           useValue: {
-            tenant: { findUnique: jest.fn() },
+            tenant: { findUnique: jest.fn(), aggregate: jest.fn(), update: jest.fn() },
             tenantTool: { findMany: jest.fn() },
             whatsAppConversation: { findUnique: jest.fn() },
-            whatsAppMessageLog: { findMany: jest.fn(), create: jest.fn() },
+            whatsAppMessageLog: { findMany: jest.fn(), create: jest.fn(), updateMany: jest.fn() },
             lead: { create: jest.fn() },
             appointment: { create: jest.fn() },
+            $transaction: jest.fn((args: any[]) => Promise.resolve(args)),
           },
         },
         {
@@ -84,6 +85,7 @@ describe('ChatService', () => {
               };
               return map[key];
             }),
+            get: jest.fn((key: string) => undefined),
           },
         },
       ],
@@ -108,6 +110,20 @@ describe('ChatService', () => {
       conversationId: '1',
     };
 
+    const setupMocksForMessage = () => {
+      (prisma.tenant.findUnique as jest.Mock).mockResolvedValue(mockTenant);
+      (prisma.tenantTool.findMany as jest.Mock).mockResolvedValue(mockTools);
+      (prisma.tenant.aggregate as jest.Mock).mockResolvedValue({ _sum: { messagesUsed: 10 } });
+      (prisma.whatsAppConversation.findUnique as jest.Mock).mockResolvedValue({
+        id: BigInt(1),
+        handedOffToAgent: false,
+      });
+      (prisma.whatsAppMessageLog.findMany as jest.Mock).mockResolvedValue([]);
+      (prisma.whatsAppMessageLog.create as jest.Mock).mockResolvedValue({});
+      (prisma.whatsAppMessageLog.updateMany as jest.Mock).mockResolvedValue({});
+      (prisma as any).$transaction.mockImplementation((args: any[]) => Promise.resolve(args));
+    };
+
     it('should skip if tenant not found', async () => {
       (prisma.tenant.findUnique as jest.Mock).mockResolvedValue(null);
 
@@ -119,6 +135,7 @@ describe('ChatService', () => {
     it('should skip if conversation is handed off to agent', async () => {
       (prisma.tenant.findUnique as jest.Mock).mockResolvedValue(mockTenant);
       (prisma.tenantTool.findMany as jest.Mock).mockResolvedValue(mockTools);
+      (prisma.tenant.aggregate as jest.Mock).mockResolvedValue({ _sum: { messagesUsed: 10 } });
       (prisma.whatsAppConversation.findUnique as jest.Mock).mockResolvedValue({
         id: BigInt(1),
         handedOffToAgent: true,
@@ -130,17 +147,10 @@ describe('ChatService', () => {
       expect(mockFetch).not.toHaveBeenCalled();
     });
 
-    it('should call Sentinel AI and send response', async () => {
-      (prisma.tenant.findUnique as jest.Mock).mockResolvedValue(mockTenant);
-      (prisma.tenantTool.findMany as jest.Mock).mockResolvedValue(mockTools);
-      (prisma.whatsAppConversation.findUnique as jest.Mock).mockResolvedValue({
-        id: BigInt(1),
-        handedOffToAgent: false,
-      });
-      (prisma.whatsAppMessageLog.findMany as jest.Mock).mockResolvedValue([]);
-      (prisma.whatsAppMessageLog.create as jest.Mock).mockResolvedValue({});
+    it('should call Sentinel AI and set intent to general_conversation when no tools used', async () => {
+      setupMocksForMessage();
 
-      // Mock Sentinel AI response
+      // Mock Sentinel AI response (no tool_calls)
       mockFetch
         .mockResolvedValueOnce({
           ok: true,
@@ -171,25 +181,26 @@ describe('ChatService', () => {
         }),
       );
 
-      // Should have persisted outgoing message
+      // Should have persisted outgoing message with intent and no toolUsed
       expect(prisma.whatsAppMessageLog.create).toHaveBeenCalledWith({
         data: expect.objectContaining({
           direction: 'outgoing',
           content: '¡Hola! ¿En qué puedo ayudarte?',
           aiResponse: true,
+          toolUsed: null,
+          intent: 'general_conversation',
         }),
+      });
+
+      // Should update incoming message with intent
+      expect(prisma.whatsAppMessageLog.updateMany).toHaveBeenCalledWith({
+        where: { messageId: 'msg-123', conversationId: BigInt(1) },
+        data: { intent: 'general_conversation' },
       });
     });
 
-    it('should handle tool calls from AI', async () => {
-      (prisma.tenant.findUnique as jest.Mock).mockResolvedValue(mockTenant);
-      (prisma.tenantTool.findMany as jest.Mock).mockResolvedValue(mockTools);
-      (prisma.whatsAppConversation.findUnique as jest.Mock).mockResolvedValue({
-        id: BigInt(1),
-        handedOffToAgent: false,
-      });
-      (prisma.whatsAppMessageLog.findMany as jest.Mock).mockResolvedValue([]);
-      (prisma.whatsAppMessageLog.create as jest.Mock).mockResolvedValue({});
+    it('should populate toolUsed and derive intent from tool map', async () => {
+      setupMocksForMessage();
 
       // First AI call returns tool_calls
       mockFetch
@@ -228,10 +239,57 @@ describe('ChatService', () => {
       );
       expect(sentinelCalls).toHaveLength(2);
 
-      // Final message should be the tool-informed response
+      // Should persist with toolUsed and derived intent
       expect(prisma.whatsAppMessageLog.create).toHaveBeenCalledWith({
         data: expect.objectContaining({
           content: 'Nuestro horario el lunes es de 09:00 a 18:00.',
+          toolUsed: 'get_business_hours',
+          intent: 'hours_inquiry',
+        }),
+      });
+
+      // Should update incoming message with intent
+      expect(prisma.whatsAppMessageLog.updateMany).toHaveBeenCalledWith({
+        where: { messageId: 'msg-123', conversationId: BigInt(1) },
+        data: { intent: 'hours_inquiry' },
+      });
+    });
+
+    it('should set intent to tool_call for unknown tools', async () => {
+      setupMocksForMessage();
+
+      mockFetch
+        .mockResolvedValueOnce({
+          ok: true,
+          json: async () => ({
+            choices: [{
+              message: {
+                content: null,
+                tool_calls: [{
+                  id: 'call-1',
+                  function: {
+                    name: 'unknown_tool',
+                    arguments: '{}',
+                  },
+                }],
+              },
+            }],
+          }),
+        })
+        .mockResolvedValueOnce({
+          ok: true,
+          json: async () => ({
+            choices: [{ message: { content: 'Result from unknown tool.' } }],
+          }),
+        })
+        .mockResolvedValueOnce({ ok: true });
+
+      await service.handleMessage(incomingMsg);
+
+      expect(prisma.whatsAppMessageLog.create).toHaveBeenCalledWith({
+        data: expect.objectContaining({
+          toolUsed: 'unknown_tool',
+          intent: 'tool_call',
         }),
       });
     });
@@ -241,6 +299,7 @@ describe('ChatService', () => {
     it('should cache tenant config and reuse it', async () => {
       (prisma.tenant.findUnique as jest.Mock).mockResolvedValue(mockTenant);
       (prisma.tenantTool.findMany as jest.Mock).mockResolvedValue(mockTools);
+      (prisma.tenant.aggregate as jest.Mock).mockResolvedValue({ _sum: { messagesUsed: 10 } });
       (prisma.whatsAppConversation.findUnique as jest.Mock).mockResolvedValue({
         id: BigInt(1),
         handedOffToAgent: true, // Skip processing to keep test simple
