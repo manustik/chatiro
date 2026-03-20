@@ -297,7 +297,7 @@ export class WhatsAppService {
     } else if (data.state === 'open') {
       await this.prisma.tenant.update({
         where: { slug: tenantSlug },
-        data: { whatsappConnected: true },
+        data: { whatsappConnected: true, status: 'ACTIVE' },
       });
     }
   }

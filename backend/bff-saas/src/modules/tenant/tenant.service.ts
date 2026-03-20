@@ -74,7 +74,7 @@ export class TenantService {
         plan: data.plan ?? userPlan,
         language: data.language ?? 'es',
         messagesPerMonth: limits.messagesPerMonth,
-        status: 'PROVISIONING',
+        status: 'ACTIVE',
       },
     });
   }
