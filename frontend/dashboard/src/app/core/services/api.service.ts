@@ -139,6 +139,37 @@ export class ApiService {
     );
   }
 
+  // Contacts
+  getContacts(tenantId: string, search?: string) {
+    const params: any = {};
+    if (search) params.search = search;
+    return this.http.get<{ contacts: any[]; total: number }>(
+      `${this.baseUrl}/tenant/${tenantId}/crm/contacts`,
+      { params },
+    );
+  }
+
+  // Billing
+  getBillingStatus(tenantId: string) {
+    return this.http.get<{ configured: boolean; plan?: string; subscription?: any }>(
+      `${this.baseUrl}/billing/status/${tenantId}`,
+    );
+  }
+
+  createCheckoutSession(tenantId: string, plan: string) {
+    return this.http.post<{ url: string }>(
+      `${this.baseUrl}/billing/checkout`,
+      { tenantId, plan },
+    );
+  }
+
+  createPortalSession(tenantId: string) {
+    return this.http.post<{ url: string }>(
+      `${this.baseUrl}/billing/portal`,
+      { tenantId },
+    );
+  }
+
   // Analytics
   getAnalytics(tenantId: string, days = 30) {
     return this.http.get<{

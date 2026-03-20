@@ -27,6 +27,62 @@ export class CrmController {
       throw new ForbiddenException('Tenant not found or not owned');
   }
 
+  // ========== CONTACTS ==========
+
+  @Get('contacts')
+  async getContacts(
+    @Param('tenantId') tenantId: string,
+    @CurrentUser('id') userId: string,
+    @Query('search') search?: string,
+  ) {
+    await this.verifyOwnership(tenantId, userId);
+
+    const searchFilter = search?.trim()
+      ? {
+          OR: [
+            { contactName: { contains: search.trim(), mode: 'insensitive' as const } },
+            { phoneNumber: { contains: search.trim() } },
+          ],
+        }
+      : {};
+
+    const [conversations, leadsByPhone, appointmentsByPhone] = await Promise.all([
+      this.prisma.whatsAppConversation.findMany({
+        where: { tenantId, ...searchFilter },
+        orderBy: { lastMessageAt: 'desc' },
+        take: 100,
+        include: { _count: { select: { messages: true } } },
+      }),
+      this.prisma.lead.groupBy({
+        by: ['phone'],
+        _count: true,
+        where: { tenantId, phone: { not: null } },
+      }),
+      this.prisma.appointment.groupBy({
+        by: ['phone'],
+        _count: true,
+        where: { tenantId, phone: { not: null } },
+      }),
+    ]);
+
+    const leadsMap = new Map(leadsByPhone.map((l) => [l.phone, l._count]));
+    const appointmentsMap = new Map(appointmentsByPhone.map((a) => [a.phone, a._count]));
+
+    const contacts = conversations.map((c) => ({
+      id: c.id.toString(),
+      name: c.contactName,
+      phone: c.phoneNumber,
+      lastMessageAt: c.lastMessageAt,
+      totalMessages: c._count.messages,
+      status: c.status,
+      handedOff: c.handedOffToAgent,
+      leadsCount: leadsMap.get(c.phoneNumber) || 0,
+      appointmentsCount: appointmentsMap.get(c.phoneNumber) || 0,
+    }));
+
+    return { contacts, total: contacts.length };
+  }
+
   // ========== LEADS ==========
 
   @Get('leads')

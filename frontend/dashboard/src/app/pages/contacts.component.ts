@@ -1,12 +1,13 @@
 import { Component, inject, signal, computed } from '@angular/core';
 import { DatePipe } from '@angular/common';
-import { LucideAngularModule, Users, UserPlus, Calendar, Mail, Phone, ChevronDown } from 'lucide-angular';
+import { LucideAngularModule, Users, UserPlus, Calendar, Mail, Phone, ChevronDown, MessageSquare, Search } from 'lucide-angular';
+import { RouterLink } from '@angular/router';
 import { ApiService } from '../core/services/api.service';
 import { BotSwitcherComponent } from '../core/components/bot-switcher.component';
 
 @Component({
   selector: 'app-contacts',
-  imports: [DatePipe, LucideAngularModule, BotSwitcherComponent],
+  imports: [DatePipe, LucideAngularModule, BotSwitcherComponent, RouterLink],
   template: `
     <div class="page">
       <div class="page-header">
@@ -20,6 +21,13 @@ import { BotSwitcherComponent } from '../core/components/bot-switcher.component'
       @if (tenant()) {
         <!-- Tabs -->
         <div class="tabs">
+          <button class="tab" [class.active]="activeTab() === 'contacts'" (click)="activeTab.set('contacts'); loadContacts()">
+            <lucide-icon [img]="UsersIcon" [size]="16"></lucide-icon>
+            Contactos
+            @if (contacts().length) {
+              <span class="tab-count">{{ contacts().length }}</span>
+            }
+          </button>
           <button class="tab" [class.active]="activeTab() === 'leads'" (click)="activeTab.set('leads')">
             <lucide-icon [img]="LeadIcon" [size]="16"></lucide-icon>
             Leads
@@ -37,6 +45,62 @@ import { BotSwitcherComponent } from '../core/components/bot-switcher.component'
         </div>
 
         @switch (activeTab()) {
+          @case ('contacts') {
+            <!-- Search -->
+            <div class="search-bar">
+              <lucide-icon [img]="SearchIcon" [size]="16"></lucide-icon>
+              <input
+                type="text"
+                class="search-input"
+                placeholder="Buscar por nombre o telefono..."
+                [value]="contactSearch()"
+                (input)="onContactSearch($event)"
+              >
+            </div>
+
+            @if (loadingContacts()) {
+              <div class="loading-state">
+                <div class="loading-spinner"></div>
+              </div>
+            } @else if (contacts().length) {
+              <div class="card-list">
+                @for (contact of contacts(); track contact.id) {
+                  <a class="glass-card item-card contact-card" routerLink="/conversations">
+                    <div class="item-header">
+                      <div class="item-avatar contact">
+                        <span class="avatar-initial">{{ (contact.name || contact.phone)?.[0]?.toUpperCase() || '?' }}</span>
+                      </div>
+                      <div class="item-info">
+                        <span class="item-name">{{ contact.name || contact.phone }}</span>
+                        <span class="item-date">Ultimo mensaje: {{ contact.lastMessageAt | date:'d MMM y, HH:mm' }}</span>
+                      </div>
+                      <div class="contact-stats">
+                        <span class="contact-stat">
+                          <lucide-icon [img]="MessageIcon" [size]="14"></lucide-icon>
+                          {{ contact.totalMessages }}
+                        </span>
+                        @if (contact.leadsCount) {
+                          <span class="contact-badge lead">{{ contact.leadsCount }} lead{{ contact.leadsCount > 1 ? 's' : '' }}</span>
+                        }
+                        @if (contact.appointmentsCount) {
+                          <span class="contact-badge appointment">{{ contact.appointmentsCount }} cita{{ contact.appointmentsCount > 1 ? 's' : '' }}</span>
+                        }
+                        @if (contact.handedOff) {
+                          <span class="contact-badge handoff">Agente</span>
+                        }
+                      </div>
+                    </div>
+                  </a>
+                }
+              </div>
+            } @else {
+              <div class="glass-card empty">
+                <lucide-icon [img]="UsersIcon" [size]="32"></lucide-icon>
+                <p>No hay contactos todavia. Cuando alguien envie un mensaje a tu bot, aparecera aqui.</p>
+              </div>
+            }
+          }
+
           @case ('leads') {
             <!-- Lead status filters -->
             <div class="filters">
@@ -391,6 +455,79 @@ import { BotSwitcherComponent } from '../core/components/bot-switcher.component'
       color: var(--text-muted);
     }
 
+    .search-bar {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 10px 16px;
+      border: 1px solid var(--border-glass);
+      border-radius: var(--radius-sm);
+      background: rgba(255, 255, 255, 0.03);
+      margin-bottom: 20px;
+      color: var(--text-muted);
+    }
+
+    .search-input {
+      flex: 1;
+      border: none;
+      background: transparent;
+      color: var(--text-primary);
+      font-family: var(--font);
+      font-size: 14px;
+      outline: none;
+
+      &::placeholder { color: var(--text-muted); }
+    }
+
+    .contact-card {
+      display: block;
+      text-decoration: none;
+      color: inherit;
+      cursor: pointer;
+      transition: all 0.2s ease;
+
+      &:hover {
+        border-color: var(--accent);
+        transform: translateY(-1px);
+      }
+    }
+
+    .item-avatar.contact {
+      background: rgba(116, 185, 255, 0.12);
+      color: #74b9ff;
+    }
+
+    .avatar-initial {
+      font-size: 16px;
+      font-weight: 700;
+    }
+
+    .contact-stats {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+
+    .contact-stat {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      font-size: 13px;
+      color: var(--text-muted);
+    }
+
+    .contact-badge {
+      padding: 2px 8px;
+      border-radius: 100px;
+      font-size: 11px;
+      font-weight: 600;
+
+      &.lead { background: var(--accent-glow); color: var(--accent-light); }
+      &.appointment { background: var(--success-glow); color: var(--success); }
+      &.handoff { background: rgba(253, 203, 110, 0.12); color: var(--warning); }
+    }
+
     .empty {
       padding: 48px;
       text-align: center;
@@ -424,7 +561,7 @@ export class ContactsComponent {
   private api = inject(ApiService);
 
   tenant = signal<any>(null);
-  activeTab = signal<'leads' | 'appointments'>('leads');
+  activeTab = signal<'contacts' | 'leads' | 'appointments'>('contacts');
 
   leads = signal<any[]>([]);
   appointments = signal<any[]>([]);
@@ -435,11 +572,18 @@ export class ContactsComponent {
   leadCounts = signal<Record<string, number>>({ total: 0 });
   appointmentCounts = signal<Record<string, number>>({ total: 0 });
 
+  contacts = signal<any[]>([]);
+  loadingContacts = signal(false);
+  contactSearch = signal('');
+
+  UsersIcon = Users;
   LeadIcon = UserPlus;
   CalendarIcon = Calendar;
   MailIcon = Mail;
   PhoneIcon = Phone;
   ChevronIcon = ChevronDown;
+  MessageIcon = MessageSquare;
+  SearchIcon = Search;
 
   leadFilters = [
     { value: '', label: 'Todos' },
@@ -457,8 +601,30 @@ export class ContactsComponent {
 
   onBotChanged(t: any) {
     this.tenant.set(t);
+    this.loadContacts();
     this.loadLeads();
     this.loadAppointments();
+  }
+
+  loadContacts() {
+    const t = this.tenant();
+    if (!t) return;
+    this.loadingContacts.set(true);
+    this.api.getContacts(t.id, this.contactSearch() || undefined).subscribe({
+      next: (res) => {
+        this.contacts.set(res.contacts);
+        this.loadingContacts.set(false);
+      },
+      error: () => this.loadingContacts.set(false),
+    });
+  }
+
+  private searchTimeout: any;
+  onContactSearch(event: Event) {
+    const value = (event.target as HTMLInputElement).value;
+    this.contactSearch.set(value);
+    clearTimeout(this.searchTimeout);
+    this.searchTimeout = setTimeout(() => this.loadContacts(), 300);
   }
 
   loadLeads() {
