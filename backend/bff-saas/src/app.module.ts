@@ -8,6 +8,7 @@ import { KnowledgeBffModule } from './modules/knowledge';
 import { CrmModule } from './modules/crm';
 import { AnalyticsModule } from './modules/analytics';
 import { InboxModule } from './modules/inbox';
+import { BillingModule } from './modules/billing';
 
 @Module({
   imports: [
@@ -20,6 +21,7 @@ import { InboxModule } from './modules/inbox';
     CrmModule,
     AnalyticsModule,
     InboxModule,
+    BillingModule,
   ],
 })
 export class AppModule {}
