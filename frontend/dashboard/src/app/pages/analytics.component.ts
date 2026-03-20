@@ -12,6 +12,8 @@ import {
   Target,
   Lock,
   TrendingUp,
+  CheckCircle2,
+  Clock,
 } from 'lucide-angular';
 import { ApiService } from '../core/services/api.service';
 import { BotSwitcherComponent } from '../core/components/bot-switcher.component';
@@ -108,6 +110,22 @@ import { BotSwitcherComponent } from '../core/components/bot-switcher.component'
                 </div>
                 <span class="stat-label">Contactos unicos</span>
                 <span class="stat-value">{{ data()?.uniqueContacts?.toLocaleString() || 0 }}</span>
+              </div>
+
+              <div class="glass-card stat-card">
+                <div class="stat-icon resolution">
+                  <lucide-icon [img]="CheckCircleIcon" [size]="20"></lucide-icon>
+                </div>
+                <span class="stat-label">Tasa resolucion</span>
+                <span class="stat-value">{{ data()?.resolutionRate || 0 }}%</span>
+              </div>
+
+              <div class="glass-card stat-card">
+                <div class="stat-icon response-time">
+                  <lucide-icon [img]="ClockIcon" [size]="20"></lucide-icon>
+                </div>
+                <span class="stat-label">Tiempo respuesta</span>
+                <span class="stat-value">{{ data()?.avgResponseTimeSec || 0 }}s</span>
               </div>
             </div>
 
@@ -323,17 +341,9 @@ import { BotSwitcherComponent } from '../core/components/bot-switcher.component'
     /* Stats grid */
     .stats-grid {
       display: grid;
-      grid-template-columns: repeat(5, 1fr);
+      grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
       gap: 16px;
       margin-bottom: 24px;
-    }
-
-    @media (max-width: 1100px) {
-      .stats-grid { grid-template-columns: repeat(3, 1fr); }
-    }
-
-    @media (max-width: 700px) {
-      .stats-grid { grid-template-columns: repeat(2, 1fr); }
     }
 
     .stat-card {
@@ -356,6 +366,8 @@ import { BotSwitcherComponent } from '../core/components/bot-switcher.component'
       &.outgoing { background: rgba(108, 92, 231, 0.12); color: var(--accent-light); }
       &.ai { background: rgba(253, 203, 110, 0.12); color: var(--warning); }
       &.contacts { background: rgba(116, 185, 255, 0.12); color: #74b9ff; }
+      &.resolution { background: rgba(0, 210, 160, 0.12); color: var(--success); }
+      &.response-time { background: rgba(253, 203, 110, 0.12); color: var(--warning); }
     }
 
     .stat-label {
@@ -576,6 +588,8 @@ export class AnalyticsComponent {
   IntentIcon = Target;
   LockIcon = Lock;
   TrendingIcon = TrendingUp;
+  CheckCircleIcon = CheckCircle2;
+  ClockIcon = Clock;
 
   periods = [
     { value: 7, label: '7 dias' },

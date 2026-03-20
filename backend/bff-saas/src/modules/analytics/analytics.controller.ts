@@ -55,6 +55,9 @@ export class AnalyticsController {
         outgoing: 0,
         aiResponses: 0,
         uniqueContacts: 0,
+        resolutionRate: 0,
+        handoffCount: 0,
+        avgResponseTimeSec: 0,
         messagesPerDay: [],
         topTools: [],
         topIntents: [],
@@ -68,6 +71,7 @@ export class AnalyticsController {
         createdAt: { gte: since },
       },
       select: {
+        conversationId: true,
         direction: true,
         aiResponse: true,
         toolUsed: true,
@@ -130,12 +134,55 @@ export class AnalyticsController {
       .slice(0, 5)
       .map(([name, count]) => ({ name, count }));
 
+    // Resolution rate: conversations with messages in period that were NOT handed off
+    const conversationsWithMessages = await this.prisma.whatsAppConversation.findMany({
+      where: {
+        id: { in: conversationIds },
+      },
+      select: { id: true, handedOffToAgent: true },
+    });
+    // Filter to only conversations that had messages in the period
+    const convIdsWithMessages = new Set(messages.map((m) => m.conversationId));
+    const activeConvs = conversationsWithMessages.filter((c) => convIdsWithMessages.has(c.id));
+    const handoffCount = activeConvs.filter((c) => c.handedOffToAgent).length;
+    const totalActiveConvs = activeConvs.length;
+    const resolutionRate = totalActiveConvs > 0
+      ? Math.round(((totalActiveConvs - handoffCount) / totalActiveConvs) * 100)
+      : 0;
+
+    // Avg response time: for each conversation, pair incoming→outgoing consecutive messages
+    const msgsByConv = new Map<bigint, typeof messages>();
+    for (const m of messages) {
+      const list = msgsByConv.get(m.conversationId) || [];
+      list.push(m);
+      msgsByConv.set(m.conversationId, list);
+    }
+
+    let totalResponseTime = 0;
+    let responseCount = 0;
+    for (const [, convMessages] of msgsByConv) {
+      const sorted = convMessages.sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime());
+      for (let i = 0; i < sorted.length - 1; i++) {
+        if (sorted[i].direction === 'incoming' && sorted[i + 1].direction === 'outgoing') {
+          const diff = (sorted[i + 1].createdAt.getTime() - sorted[i].createdAt.getTime()) / 1000;
+          totalResponseTime += diff;
+          responseCount++;
+        }
+      }
+    }
+    const avgResponseTimeSec = responseCount > 0
+      ? Math.round((totalResponseTime / responseCount) * 10) / 10
+      : 0;
+
     return {
       totalMessages: messages.length,
       incoming,
       outgoing,
       aiResponses,
       uniqueContacts,
+      resolutionRate,
+      handoffCount,
+      avgResponseTimeSec,
       messagesPerDay,
       topTools,
       topIntents,
