@@ -96,7 +96,7 @@ Un negocio se registra, configura su bot (nombre, descripcion, sector), sube doc
 - [x] Bloqueo automatico en Platform cuando se alcanza el limite
 - [x] Banner de advertencia en dashboard al 80% y 100% del limite
 - [x] Error handling en inbox cuando WhatsApp no conectado
-- [ ] Reset mensual automatico del contador (requiere cron job)
+- [x] Reset mensual automatico del contador (cron el 1ro de cada mes, archiva en UsageRecord)
 
 ### Seeds
 - [x] `pnpm seed` — menu interactivo con 4 presets
@@ -190,6 +190,22 @@ Un negocio se registra, configura su bot (nombre, descripcion, sector), sube doc
 | **Sentinel AI** | 5002 | Proxy a OpenRouter/OpenAI, chat completion con tools |
 | **Evolution API** | 8080 | Conexion WhatsApp (QR, envio/recepcion mensajes) |
 | **Supabase** | - | Auth + PostgreSQL + pgvector |
+
+---
+
+## Tenant lifecycle
+
+Los tenants se crean con status `ACTIVE` desde el onboarding (BFF SaaS). Cuando WhatsApp se conecta (`connection.update` → `state: open`), Platform refuerza `status: ACTIVE` como safety net.
+
+El webhook de WhatsApp solo procesa mensajes de tenants con `status === 'ACTIVE'`.
+
+## Usage metering
+
+- `messagesUsed` se incrementa en Platform por cada mensaje procesado
+- Un cron job (`MeteringService`) se ejecuta el 1ro de cada mes a medianoche:
+  1. Archiva el uso del mes anterior en `UsageRecord` (upsert por tenantId + month)
+  2. Resetea `messagesUsed = 0` para todos los tenants con uso
+- `UsageRecord` guarda el historial mensual para facturacion y analytics
 
 ---
 
