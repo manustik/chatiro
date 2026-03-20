@@ -7,11 +7,11 @@ import {
 import { PrismaService } from '../../prisma';
 import { Prisma } from '@prisma/client';
 
-const PLAN_LIMITS: Record<string, { maxBots: number; messagesPerMonth: number }> = {
-  FREE_TRIAL: { maxBots: 1, messagesPerMonth: 100 },
-  STARTER: { maxBots: 3, messagesPerMonth: 1000 },
-  PROFESSIONAL: { maxBots: 10, messagesPerMonth: 5000 },
-  ENTERPRISE: { maxBots: 50, messagesPerMonth: 25000 },
+const PLAN_LIMITS: Record<string, { maxBots: number; messagesPerMonth: number; maxDocs: number }> = {
+  FREE_TRIAL: { maxBots: 1, messagesPerMonth: 100, maxDocs: 3 },
+  STARTER: { maxBots: 3, messagesPerMonth: 1000, maxDocs: 10 },
+  PROFESSIONAL: { maxBots: 10, messagesPerMonth: 5000, maxDocs: 50 },
+  ENTERPRISE: { maxBots: 50, messagesPerMonth: 25000, maxDocs: -1 },
 };
 
 @Injectable()

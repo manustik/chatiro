@@ -16,6 +16,7 @@ import { FileInterceptor } from '@nestjs/platform-express';
 import { ConfigService } from '@nestjs/config';
 import { SupabaseGuard, CurrentUser } from '../auth';
 import { PrismaService } from '../../prisma';
+import { TenantService } from '../tenant';
 
 @Controller('tenant/:tenantId/knowledge')
 @UseGuards(SupabaseGuard)
@@ -27,6 +28,7 @@ export class KnowledgeBffController {
   constructor(
     private prisma: PrismaService,
     private config: ConfigService,
+    private tenantService: TenantService,
   ) {
     this.platformUrl = this.config.getOrThrow('PLATFORM_URL');
   }
@@ -34,11 +36,12 @@ export class KnowledgeBffController {
   private async verifyOwnership(
     tenantId: string,
     userId: string,
-  ): Promise<void> {
+  ) {
     const tenant = await this.prisma.tenant.findFirst({
       where: { id: tenantId, ownerId: userId },
     });
     if (!tenant) throw new ForbiddenException('Tenant not found or not owned');
+    return tenant;
   }
 
   @Post('upload')
@@ -56,7 +59,21 @@ export class KnowledgeBffController {
       throw new BadRequestException('No file provided');
     }
 
-    await this.verifyOwnership(tenantId, userId);
+    const tenant = await this.verifyOwnership(tenantId, userId);
+
+    // Check document limit
+    const limits = this.tenantService.getPlanLimits(tenant.plan);
+    if (limits.maxDocs !== -1) {
+      const listRes = await fetch(`${this.platformUrl}/api/v1/knowledge/${tenantId}`);
+      if (listRes.ok) {
+        const docs = (await listRes.json()) as { documents: any[] };
+        if (docs.documents && docs.documents.length >= limits.maxDocs) {
+          throw new ForbiddenException(
+            `Tu plan permite un maximo de ${limits.maxDocs} documentos. Elimina uno o mejora tu plan.`,
+          );
+        }
+      }
+    }
 
     const formData = new FormData();
     formData.append(

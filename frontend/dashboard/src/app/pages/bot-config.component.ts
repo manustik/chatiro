@@ -1,4 +1,4 @@
-import { Component, inject, signal } from '@angular/core';
+import { Component, inject, signal, computed } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { MatSnackBar, MatSnackBarModule } from '@angular/material/snack-bar';
 import { LucideAngularModule, Save, Upload, Trash2, FileText, Search } from 'lucide-angular';
@@ -76,16 +76,24 @@ interface SearchResult {
 
           <!-- Right: Knowledge Base -->
           <div class="col">
-            <h2 class="section-title">Base de conocimiento</h2>
+            <h2 class="section-title">
+              Base de conocimiento
+              @if (maxDocs() > 0) {
+                <span class="doc-counter" [class.limit-reached]="documents().length >= maxDocs()">
+                  {{ documents().length }}/{{ maxDocs() }} documentos
+                </span>
+              }
+            </h2>
             <div class="glass-card config-card">
               <!-- Upload zone -->
               <div
                 class="upload-zone"
                 [class.drag-over]="isDragOver()"
+                [class.disabled]="isDocLimitReached()"
                 (dragover)="onDragOver($event)"
                 (dragleave)="isDragOver.set(false)"
                 (drop)="onDrop($event)"
-                (click)="fileInput.click()"
+                (click)="!isDocLimitReached() && fileInput.click()"
               >
                 <input
                   #fileInput
@@ -97,6 +105,10 @@ interface SearchResult {
                 @if (uploading()) {
                   <div class="btn-spinner upload-spinner"></div>
                   <span>Subiendo documento...</span>
+                } @else if (isDocLimitReached()) {
+                  <lucide-icon [img]="UploadIcon" [size]="24"></lucide-icon>
+                  <span>Limite de documentos alcanzado</span>
+                  <span class="hint">Elimina un documento o mejora tu plan</span>
                 } @else {
                   <lucide-icon [img]="UploadIcon" [size]="24"></lucide-icon>
                   <span>Arrastra un archivo o haz clic para seleccionar</span>
@@ -230,6 +242,31 @@ interface SearchResult {
       font-size: 18px;
       font-weight: 700;
       letter-spacing: -0.3px;
+      display: flex;
+      align-items: center;
+    }
+
+    .doc-counter {
+      font-size: 12px;
+      font-weight: 600;
+      padding: 2px 10px;
+      border-radius: 100px;
+      background: rgba(255, 255, 255, 0.06);
+      color: var(--text-muted);
+      margin-left: 8px;
+
+      &.limit-reached {
+        background: rgba(255, 107, 107, 0.12);
+        color: var(--danger);
+      }
+    }
+
+    .upload-zone.disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+      border-color: rgba(255, 107, 107, 0.3);
+
+      &:hover { border-color: rgba(255, 107, 107, 0.3); background: transparent; }
     }
 
     .subtitle {
@@ -603,6 +640,23 @@ export class BotConfigComponent {
   SearchIcon = Search;
 
   searchQuery = '';
+
+  private static readonly PLAN_MAX_DOCS: Record<string, number> = {
+    FREE_TRIAL: 3,
+    STARTER: 10,
+    PROFESSIONAL: 50,
+    ENTERPRISE: -1,
+  };
+
+  maxDocs = computed(() => {
+    const plan = this.tenant()?.plan || 'FREE_TRIAL';
+    return BotConfigComponent.PLAN_MAX_DOCS[plan] ?? 3;
+  });
+
+  isDocLimitReached = computed(() => {
+    const max = this.maxDocs();
+    return max !== -1 && this.documents().length >= max;
+  });
 
   config = {
     botName: '',
