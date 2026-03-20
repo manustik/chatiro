@@ -1,7 +1,7 @@
 import { Component, inject, signal, OnInit } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { MatSnackBar, MatSnackBarModule } from '@angular/material/snack-bar';
-import { LucideAngularModule, Building2, CreditCard, User, Lock, LogOut, Trash2, Check } from 'lucide-angular';
+import { LucideAngularModule, Building2, CreditCard, User, Lock, LogOut, Trash2, Check, ExternalLink } from 'lucide-angular';
 import { ApiService } from '../core/services/api.service';
 import { AuthService } from '../core/services/auth.service';
 import { TenantService } from '../core/services/tenant.service';
@@ -95,10 +95,40 @@ import { TenantService } from '../core/services/tenant.service';
               </div>
               <span class="hint">{{ remainingMessages() }} mensajes restantes</span>
             </div>
-            <div class="coming-soon-inline">
-              <lucide-icon [img]="LockIcon" [size]="14"></lucide-icon>
-              Gestion de billing con Stripe — proximamente
-            </div>
+            @if (billingLoading()) {
+              <div class="billing-loading">Cargando billing...</div>
+            } @else if (!billingStatus()?.configured) {
+              <div class="coming-soon-inline">
+                <lucide-icon [img]="LockIcon" [size]="14"></lucide-icon>
+                Billing no configurado (modo desarrollo)
+              </div>
+            } @else if (tenant().plan === 'FREE_TRIAL') {
+              <div class="plan-cards">
+                @for (p of plans; track p.id) {
+                  <div class="plan-card">
+                    <h4>{{ p.name }}</h4>
+                    <span class="plan-price">{{ p.price }}</span>
+                    <ul class="plan-features">
+                      @for (f of p.features; track f) {
+                        <li>{{ f }}</li>
+                      }
+                    </ul>
+                    @if (p.id === 'ENTERPRISE') {
+                      <a href="mailto:soporte&#64;chatiro.com" class="btn-plan">Contactar</a>
+                    } @else {
+                      <button class="btn-plan" (click)="selectPlan(p.id)" [disabled]="checkingOut()">
+                        @if (checkingOut()) { Procesando... } @else { Seleccionar }
+                      </button>
+                    }
+                  </div>
+                }
+              </div>
+            } @else {
+              <button class="btn-secondary" (click)="openPortal()" [disabled]="checkingOut()">
+                <lucide-icon [img]="ExternalLinkIcon" [size]="16"></lucide-icon>
+                @if (checkingOut()) { Abriendo... } @else { Gestionar suscripcion }
+              </button>
+            }
           </div>
         </section>
 
@@ -329,6 +359,70 @@ import { TenantService } from '../core/services/tenant.service';
     .usage-fill.warning { background: var(--warning); }
     .usage-fill.danger { background: var(--danger); }
 
+    .billing-loading {
+      padding: 10px 16px;
+      color: var(--text-muted);
+      font-size: 13px;
+    }
+
+    .plan-cards {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 12px;
+    }
+
+    @media (max-width: 600px) {
+      .plan-cards { grid-template-columns: 1fr; }
+    }
+
+    .plan-card {
+      padding: 20px;
+      border: 1px solid var(--border-glass);
+      border-radius: var(--radius-sm);
+      background: rgba(255, 255, 255, 0.02);
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+
+      h4 { margin: 0; font-size: 15px; font-weight: 700; }
+    }
+
+    .plan-price {
+      font-size: 22px;
+      font-weight: 800;
+      color: var(--accent-light);
+      letter-spacing: -0.5px;
+    }
+
+    .plan-features {
+      margin: 4px 0 12px;
+      padding-left: 16px;
+      font-size: 12px;
+      color: var(--text-secondary);
+      line-height: 1.8;
+      flex: 1;
+    }
+
+    .btn-plan {
+      display: block;
+      width: 100%;
+      padding: 10px;
+      border: 1px solid var(--accent);
+      border-radius: var(--radius-sm);
+      background: var(--accent-glow);
+      color: var(--accent-light);
+      font-family: var(--font);
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      text-align: center;
+      text-decoration: none;
+      transition: all 0.2s ease;
+
+      &:hover:not(:disabled) { background: var(--accent); color: white; }
+      &:disabled { opacity: 0.5; cursor: not-allowed; }
+    }
+
     .coming-soon-inline {
       display: flex;
       align-items: center;
@@ -417,6 +511,32 @@ export class SettingsComponent implements OnInit {
   LogOutIcon = LogOut;
   TrashIcon = Trash2;
   CheckIcon = Check;
+  ExternalLinkIcon = ExternalLink;
+
+  billingStatus = signal<any>(null);
+  billingLoading = signal(false);
+  checkingOut = signal(false);
+
+  plans = [
+    {
+      id: 'STARTER',
+      name: 'Starter',
+      price: '$29/mes',
+      features: ['3 chatbots', '1,000 mensajes/mes', '10 documentos', 'Soporte email'],
+    },
+    {
+      id: 'PROFESSIONAL',
+      name: 'Professional',
+      price: '$79/mes',
+      features: ['10 chatbots', '5,000 mensajes/mes', '50 documentos', 'Inbox + Analytics avanzado'],
+    },
+    {
+      id: 'ENTERPRISE',
+      name: 'Enterprise',
+      price: 'Custom',
+      features: ['50 chatbots', '25,000 mensajes/mes', 'Documentos ilimitados', 'Soporte dedicado'],
+    },
+  ];
 
   planClass = () => {
     const plan = this.tenant()?.plan;
@@ -457,6 +577,50 @@ export class SettingsComponent implements OnInit {
         this.tenant.set(res.tenant);
         this.tenants.set(res.tenants || []);
         this.selectedLanguage = res.tenant?.language || 'es';
+        if (res.tenant) this.loadBillingStatus(res.tenant.id);
+      },
+    });
+  }
+
+  private loadBillingStatus(tenantId: string) {
+    this.billingLoading.set(true);
+    this.api.getBillingStatus(tenantId).subscribe({
+      next: (res) => {
+        this.billingStatus.set(res);
+        this.billingLoading.set(false);
+      },
+      error: () => this.billingLoading.set(false),
+    });
+  }
+
+  selectPlan(plan: string) {
+    const t = this.tenant();
+    if (!t) return;
+    this.checkingOut.set(true);
+    this.api.createCheckoutSession(t.id, plan).subscribe({
+      next: (res) => {
+        this.checkingOut.set(false);
+        if (res.url) window.location.href = res.url;
+      },
+      error: () => {
+        this.checkingOut.set(false);
+        this.snack.open('Error al crear sesion de pago', '', { duration: 3000 });
+      },
+    });
+  }
+
+  openPortal() {
+    const t = this.tenant();
+    if (!t) return;
+    this.checkingOut.set(true);
+    this.api.createPortalSession(t.id).subscribe({
+      next: (res) => {
+        this.checkingOut.set(false);
+        if (res.url) window.location.href = res.url;
+      },
+      error: () => {
+        this.checkingOut.set(false);
+        this.snack.open('Error al abrir portal', '', { duration: 3000 });
       },
     });
   }
