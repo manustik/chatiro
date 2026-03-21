@@ -35,5 +35,5 @@ export const routes: Routes = [
       { path: '', redirectTo: 'dashboard', pathMatch: 'full' },
     ],
   },
-  { path: '**', redirectTo: 'login' },
+  { path: '**', loadComponent: () => import('./pages/not-found.component').then(m => m.NotFoundComponent) },
 ];
