@@ -82,6 +82,11 @@ Un negocio se registra, configura su bot (nombre, descripcion, sector), sube doc
 - [x] Eliminar cuenta (con confirmacion de slug + cascade delete)
 - [x] Cerrar sesion
 
+### Robustez
+- [x] Global exception filter (ZodError→400, Prisma P2002→409/P2025→404, HttpException nativo, catch-all 500)
+- [x] Pagina 404 (not-found) para rutas inexistentes
+- [x] Click en contacto navega a conversaciones filtradas por telefono
+
 ### Inbox / Conversaciones
 - [x] Lista de conversaciones con busqueda y filtros (abiertas/cerradas)
 - [x] Chat con burbujas (incoming/outgoing), badge AI en respuestas del bot
@@ -116,12 +121,15 @@ Un negocio se registra, configura su bot (nombre, descripcion, sector), sube doc
 - [x] Busqueda por nombre/telefono, badges de leads/citas por contacto
 - [ ] Historial de interacciones por contacto
 
-### Campanas (Professional+)
-- [ ] Envio masivo de mensajes por WhatsApp
+### Campanas MVP (Professional+)
+- [x] CRUD de campanas (crear borrador, listar, detalle, eliminar)
+- [x] Envio masivo a todos los contactos del bot
+- [x] Tracking por mensaje (sent/failed con error)
+- [x] Polling de estado (DRAFT→SENDING→SENT/FAILED)
+- [x] Gate de plan (Professional+ requerido)
 - [ ] Plantillas personalizables
 - [ ] Segmentacion de contactos
 - [ ] Programacion de envios
-- [ ] Metricas de campanas
 
 ### Automatizaciones (Enterprise)
 - [ ] Triggers: nuevo lead, cita, mensaje con keyword
