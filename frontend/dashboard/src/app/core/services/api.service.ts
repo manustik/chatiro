@@ -203,6 +203,33 @@ export class ApiService {
     );
   }
 
+  // Automations
+  getAutomations(tenantId: string) {
+    return this.http.get<{ automations: any[] }>(
+      `${this.baseUrl}/tenant/${tenantId}/automations`,
+    );
+  }
+
+  createAutomation(tenantId: string, data: any) {
+    return this.http.post<{ automation: any }>(
+      `${this.baseUrl}/tenant/${tenantId}/automations`,
+      data,
+    );
+  }
+
+  updateAutomation(tenantId: string, automationId: string, data: any) {
+    return this.http.patch<{ automation: any }>(
+      `${this.baseUrl}/tenant/${tenantId}/automations/${automationId}`,
+      data,
+    );
+  }
+
+  deleteAutomation(tenantId: string, automationId: string) {
+    return this.http.delete<{ ok: boolean }>(
+      `${this.baseUrl}/tenant/${tenantId}/automations/${automationId}`,
+    );
+  }
+
   // Analytics
   getAnalytics(tenantId: string, days = 30) {
     return this.http.get<{
