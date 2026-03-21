@@ -30,6 +30,7 @@
     "seed:all-plans": "ts-node prisma/seeds/seed-runner.ts --preset all-plans --yes"
   },
   "dependencies": {
+    "@chatiro/utils": "workspace:^",
     "@nestjs/common": "^11.0.1",
     "@nestjs/config": "^4.0.3",
     "@nestjs/core": "^11.0.1",
