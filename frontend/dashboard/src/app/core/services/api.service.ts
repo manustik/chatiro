@@ -170,6 +170,39 @@ export class ApiService {
     );
   }
 
+  // Campaigns
+  getCampaigns(tenantId: string) {
+    return this.http.get<{ campaigns: any[] }>(
+      `${this.baseUrl}/tenant/${tenantId}/campaigns`,
+    );
+  }
+
+  createCampaign(tenantId: string, data: { name: string; message: string }) {
+    return this.http.post<{ campaign: any }>(
+      `${this.baseUrl}/tenant/${tenantId}/campaigns`,
+      data,
+    );
+  }
+
+  getCampaignDetail(tenantId: string, campaignId: string) {
+    return this.http.get<{ campaign: any }>(
+      `${this.baseUrl}/tenant/${tenantId}/campaigns/${campaignId}`,
+    );
+  }
+
+  sendCampaign(tenantId: string, campaignId: string) {
+    return this.http.post<{ campaign: any }>(
+      `${this.baseUrl}/tenant/${tenantId}/campaigns/${campaignId}/send`,
+      {},
+    );
+  }
+
+  deleteCampaign(tenantId: string, campaignId: string) {
+    return this.http.delete<{ ok: boolean }>(
+      `${this.baseUrl}/tenant/${tenantId}/campaigns/${campaignId}`,
+    );
+  }
+
   // Analytics
   getAnalytics(tenantId: string, days = 30) {
     return this.http.get<{
