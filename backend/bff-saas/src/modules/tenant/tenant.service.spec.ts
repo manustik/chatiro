@@ -13,7 +13,8 @@ describe('TenantService', () => {
     slug: 'mi-negocio',
     ownerId: 'user-1',
     plan: 'FREE_TRIAL',
-    status: 'PROVISIONING',
+    status: 'ACTIVE',
+    messagesPerMonth: 100,
     language: 'es',
     createdAt: new Date(),
     updatedAt: new Date(),
@@ -28,9 +29,11 @@ describe('TenantService', () => {
           useValue: {
             tenant: {
               findFirst: jest.fn(),
+              findMany: jest.fn(),
               findUnique: jest.fn(),
               create: jest.fn(),
               update: jest.fn(),
+              delete: jest.fn(),
             },
           },
         },
@@ -80,6 +83,7 @@ describe('TenantService', () => {
 
   describe('create', () => {
     it('should create a tenant with defaults', async () => {
+      (prisma.tenant.findMany as jest.Mock).mockResolvedValue([]);
       (prisma.tenant.findUnique as jest.Mock).mockResolvedValue(null);
       (prisma.tenant.create as jest.Mock).mockResolvedValue(mockTenant);
 
@@ -97,12 +101,14 @@ describe('TenantService', () => {
           ownerId: 'user-1',
           plan: 'FREE_TRIAL',
           language: 'es',
-          status: 'PROVISIONING',
+          messagesPerMonth: 100,
+          status: 'ACTIVE',
         },
       });
     });
 
     it('should throw ConflictException if slug is taken', async () => {
+      (prisma.tenant.findMany as jest.Mock).mockResolvedValue([]);
       (prisma.tenant.findUnique as jest.Mock).mockResolvedValue(mockTenant);
 
       await expect(
@@ -115,6 +121,7 @@ describe('TenantService', () => {
     });
 
     it('should use provided plan and language', async () => {
+      (prisma.tenant.findMany as jest.Mock).mockResolvedValue([]);
       (prisma.tenant.findUnique as jest.Mock).mockResolvedValue(null);
       (prisma.tenant.create as jest.Mock).mockResolvedValue({
         ...mockTenant,
