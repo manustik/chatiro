@@ -131,11 +131,14 @@ Un negocio se registra, configura su bot (nombre, descripcion, sector), sube doc
 - [ ] Segmentacion de contactos
 - [ ] Programacion de envios
 
-### Automatizaciones (Enterprise)
-- [ ] Triggers: nuevo lead, cita, mensaje con keyword
-- [ ] Acciones: enviar mensaje, notificar, etiquetar
+### Automatizaciones MVP (Enterprise)
+- [x] Triggers: nuevo lead, nueva cita, palabra clave
+- [x] Acciones: enviar WhatsApp, notificar propietario
+- [x] Templates con variables ({{name}}, {{phone}}, etc.)
+- [x] Toggle enable/disable, contador de ejecuciones
+- [x] Gate de plan Enterprise
 - [ ] Editor visual de flujos
-- [ ] Plantillas predefinidas
+- [ ] Cadenas de automatizaciones (multi-step)
 
 ### Analytics (solo planes de pago)
 - [x] Metricas: total mensajes, entrantes, salientes, respuestas IA, contactos unicos
