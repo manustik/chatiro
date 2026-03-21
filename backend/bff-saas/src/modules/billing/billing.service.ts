@@ -1,6 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { PrismaService } from '../../prisma';
+import { Plan } from '@prisma/client';
 import Stripe from 'stripe';
 
 const PLAN_MESSAGES: Record<string, number> = {
@@ -148,7 +149,7 @@ export class BillingService {
       case 'checkout.session.completed': {
         const session = event.data.object as Stripe.Checkout.Session;
         const tenantId = session.metadata?.tenantId;
-        const plan = session.metadata?.plan;
+        const plan = session.metadata?.plan as Plan | undefined;
         if (tenantId && plan) {
           await this.prisma.tenant.update({
             where: { id: tenantId },
@@ -172,7 +173,7 @@ export class BillingService {
         });
         if (tenant) {
           const priceId = subscription.items.data[0]?.price.id;
-          const plan = Object.entries(this.priceMap).find(([, id]) => id === priceId)?.[0];
+          const plan = Object.entries(this.priceMap).find(([, id]) => id === priceId)?.[0] as Plan | undefined;
           if (plan) {
             await this.prisma.tenant.update({
               where: { id: tenant.id },
@@ -207,7 +208,7 @@ export class BillingService {
 
       case 'invoice.payment_failed': {
         const invoice = event.data.object as Stripe.Invoice;
-        const subscriptionId = invoice.subscription as string;
+        const subscriptionId = (invoice as any).subscription as string;
         if (subscriptionId) {
           const tenant = await this.prisma.tenant.findFirst({
             where: { stripeSubscriptionId: subscriptionId },
