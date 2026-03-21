@@ -69,6 +69,7 @@ model Tenant {
   appointments       Appointment[]
   knowledgeDocuments KnowledgeDocument[]
   campaigns          Campaign[]
+  automations        Automation[]
 
   @@index([ownerId])
   @@index([status])
@@ -311,6 +312,28 @@ model CampaignMessage {
 }
 
 // ============================================
+// AUTOMATIONS (Enterprise)
+// ============================================
+
+model Automation {
+  id             String            @id @default(uuid())
+  tenantId       String
+  tenant         Tenant            @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  name           String
+  triggerType    AutomationTrigger
+  triggerConfig  Json              @default("{}")
+  actionType     AutomationAction
+  actionConfig   Json              @default("{}")
+  enabled        Boolean           @default(true)
+  executionCount Int               @default(0)
+  createdAt      DateTime          @default(now())
+  updatedAt      DateTime          @updatedAt
+
+  @@index([tenantId])
+  @@index([tenantId, triggerType, enabled])
+}
+
+// ============================================
 // ENUMS
 // ============================================
 
@@ -338,4 +361,15 @@ enum CampaignStatus {
 enum WhatsAppProvider {
   EVOLUTION
   META_CLOUD
+}
+
+enum AutomationTrigger {
+  NEW_LEAD
+  NEW_APPOINTMENT
+  KEYWORD
+}
+
+enum AutomationAction {
+  SEND_WHATSAPP
+  NOTIFY_OWNER
 }
