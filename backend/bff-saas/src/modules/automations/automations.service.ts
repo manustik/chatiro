@@ -29,10 +29,24 @@ export class AutomationsService {
     });
   }
 
+  private async getOwnerMaxPlan(userId: string): Promise<string> {
+    const tenants = await this.prisma.tenant.findMany({
+      where: { ownerId: userId },
+      select: { plan: true },
+    });
+    let maxIdx = 0;
+    for (const t of tenants) {
+      maxIdx = Math.max(maxIdx, PLAN_ORDER.indexOf(t.plan));
+    }
+    return PLAN_ORDER[maxIdx] || 'FREE_TRIAL';
+  }
+
   async create(tenantId: string, userId: string, data: CreateAutomationDto) {
-    const tenant = await this.verifyOwnership(tenantId, userId);
-    const planIdx = PLAN_ORDER.indexOf(tenant.plan);
-    if (planIdx < PLAN_ORDER.indexOf('ENTERPRISE')) {
+    await this.verifyOwnership(tenantId, userId);
+
+    // Plan is per account (owner), not per individual bot
+    const ownerPlan = await this.getOwnerMaxPlan(userId);
+    if (PLAN_ORDER.indexOf(ownerPlan) < PLAN_ORDER.indexOf('ENTERPRISE')) {
       throw new ForbiddenException(
         'Automations require Enterprise plan',
       );

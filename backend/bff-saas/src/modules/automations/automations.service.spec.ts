@@ -36,6 +36,7 @@ describe('AutomationsService', () => {
           useValue: {
             tenant: {
               findFirst: jest.fn(),
+              findMany: jest.fn(),
             },
             automation: {
               findMany: jest.fn(),
@@ -60,6 +61,7 @@ describe('AutomationsService', () => {
   describe('create', () => {
     it('should create an automation for Enterprise tenant', async () => {
       prisma.tenant.findFirst.mockResolvedValue(mockTenant);
+      prisma.tenant.findMany.mockResolvedValue([mockTenant]);
       prisma.automation.create.mockResolvedValue(mockAutomation);
 
       const result = await service.create('tenant-1', 'user-1', {
@@ -83,11 +85,15 @@ describe('AutomationsService', () => {
       });
     });
 
-    it('should reject if plan is below ENTERPRISE', async () => {
+    it('should reject if owner max plan is below ENTERPRISE', async () => {
       prisma.tenant.findFirst.mockResolvedValue({
         ...mockTenant,
         plan: 'PROFESSIONAL',
       });
+      prisma.tenant.findMany.mockResolvedValue([
+        { plan: 'PROFESSIONAL' },
+        { plan: 'STARTER' },
+      ]);
 
       await expect(
         service.create('tenant-1', 'user-1', {
@@ -98,6 +104,28 @@ describe('AutomationsService', () => {
           actionConfig: {},
         }),
       ).rejects.toThrow(ForbiddenException);
+    });
+
+    it('should allow if another tenant of the same owner has ENTERPRISE', async () => {
+      prisma.tenant.findFirst.mockResolvedValue({
+        ...mockTenant,
+        plan: 'FREE_TRIAL',
+      });
+      prisma.tenant.findMany.mockResolvedValue([
+        { plan: 'FREE_TRIAL' },
+        { plan: 'ENTERPRISE' },
+      ]);
+      prisma.automation.create.mockResolvedValue(mockAutomation);
+
+      const result = await service.create('tenant-1', 'user-1', {
+        name: 'Test',
+        triggerType: 'NEW_LEAD',
+        triggerConfig: {},
+        actionType: 'SEND_WHATSAPP',
+        actionConfig: {},
+      });
+
+      expect(result).toEqual(mockAutomation);
     });
 
     it('should reject if tenant not owned', async () => {

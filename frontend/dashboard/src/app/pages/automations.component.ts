@@ -3,6 +3,7 @@ import { DatePipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { LucideAngularModule, Zap, Lock, Plus, Trash2, ToggleLeft, ToggleRight, Play } from 'lucide-angular';
 import { ApiService } from '../core/services/api.service';
+import { TenantService } from '../core/services/tenant.service';
 import { BotSwitcherComponent } from '../core/components/bot-switcher.component';
 
 const TRIGGER_LABELS: Record<string, string> = {
@@ -540,6 +541,7 @@ const TRIGGER_VARIABLES: Record<string, string> = {
 })
 export class AutomationsComponent {
   private api = inject(ApiService);
+  private tenantService = inject(TenantService);
 
   tenant = signal<any>(null);
   automations = signal<any[]>([]);
@@ -566,7 +568,8 @@ export class AutomationsComponent {
   PlayIcon = Play;
 
   isEnterprise() {
-    return this.tenant()?.plan === 'ENTERPRISE';
+    // Plan is per account (owner), not per bot — check across all tenants
+    return this.tenantService.tenants().some((t: any) => t.plan === 'ENTERPRISE');
   }
 
   onBotChanged(t: any) {
