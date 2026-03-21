@@ -68,6 +68,7 @@ model Tenant {
   leads              Lead[]
   appointments       Appointment[]
   knowledgeDocuments KnowledgeDocument[]
+  campaigns          Campaign[]
 
   @@index([ownerId])
   @@index([status])
@@ -273,6 +274,43 @@ model KnowledgeChunk {
 }
 
 // ============================================
+// CAMPAIGNS (Professional+)
+// ============================================
+
+model Campaign {
+  id              String         @id @default(uuid())
+  tenantId        String
+  tenant          Tenant         @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  name            String
+  message         String         @db.Text
+  status          CampaignStatus @default(DRAFT)
+  recipientCount  Int            @default(0)
+  sentCount       Int            @default(0)
+  failedCount     Int            @default(0)
+  scheduledAt     DateTime?
+  sentAt          DateTime?
+  createdAt       DateTime       @default(now())
+  updatedAt       DateTime       @updatedAt
+  messages        CampaignMessage[]
+
+  @@index([tenantId])
+  @@index([status])
+}
+
+model CampaignMessage {
+  id         String   @id @default(uuid())
+  campaignId String
+  campaign   Campaign @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  phone      String
+  status     String   @default("pending") // pending | sent | failed
+  errorMsg   String?
+  sentAt     DateTime?
+  createdAt  DateTime @default(now())
+
+  @@index([campaignId])
+}
+
+// ============================================
 // ENUMS
 // ============================================
 
@@ -288,6 +326,13 @@ enum TenantStatus {
   ACTIVE
   SUSPENDED
   CANCELLED
+}
+
+enum CampaignStatus {
+  DRAFT
+  SENDING
+  SENT
+  FAILED
 }
 
 enum WhatsAppProvider {
