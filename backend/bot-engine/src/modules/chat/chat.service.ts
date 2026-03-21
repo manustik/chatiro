@@ -2,6 +2,7 @@ import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { PrismaService } from '../../prisma';
 import { Tenant, TenantTool } from '@prisma/client';
+import { AutomationRunnerService } from './automation-runner.service';
 
 interface TenantConfig {
   tenant: Tenant;
@@ -30,6 +31,7 @@ export class ChatService {
   constructor(
     private prisma: PrismaService,
     private config: ConfigService,
+    private automationRunner: AutomationRunnerService,
   ) {
     this.sentinelUrl = this.config.getOrThrow('SENTINEL_AI_URL');
     this.platformUrl = this.config.getOrThrow('PLATFORM_URL');
@@ -73,6 +75,15 @@ export class ChatService {
       this.logger.debug(`Skipping — conversation handed off to agent`);
       return;
     }
+
+    // Automation: KEYWORD trigger (fire-and-forget)
+    this.automationRunner
+      .evaluate({
+        trigger: 'KEYWORD',
+        tenant,
+        data: { message: msg.message, phone: msg.from },
+      })
+      .catch((err) => this.logger.error('Automation KEYWORD eval failed', err));
 
     // Build context from last messages
     const recentMessages = await this.prisma.whatsAppMessageLog.findMany({
@@ -353,10 +364,10 @@ export class ChatService {
         return this.toolGetBusinessHours(tenant, args.day);
 
       case 'collect_lead':
-        return this.toolCollectLead(tenant.id, args);
+        return this.toolCollectLead(tenant, args);
 
       case 'book_appointment':
-        return this.toolBookAppointment(tenant.id, args);
+        return this.toolBookAppointment(tenant, args);
 
       case 'send_notification':
         return `Notification sent: ${args.subject}`;
@@ -420,23 +431,38 @@ export class ChatService {
   }
 
   private async toolCollectLead(
-    tenantId: string,
+    tenant: Tenant,
     args: { name: string; email?: string; phone?: string; interest?: string },
   ): Promise<string> {
     await this.prisma.lead.create({
       data: {
-        tenantId,
+        tenantId: tenant.id,
         name: args.name,
         email: args.email,
         phone: args.phone,
         interest: args.interest,
       },
     });
+
+    // Automation: NEW_LEAD trigger (fire-and-forget)
+    this.automationRunner
+      .evaluate({
+        trigger: 'NEW_LEAD',
+        tenant,
+        data: {
+          name: args.name || '',
+          email: args.email || '',
+          phone: args.phone || '',
+          interest: args.interest || '',
+        },
+      })
+      .catch((err) => this.logger.error('Automation NEW_LEAD eval failed', err));
+
     return `Lead captured: ${args.name}. The business owner will be notified.`;
   }
 
   private async toolBookAppointment(
-    tenantId: string,
+    tenant: Tenant,
     args: {
       name: string;
       date?: string;
@@ -447,7 +473,7 @@ export class ChatService {
   ): Promise<string> {
     await this.prisma.appointment.create({
       data: {
-        tenantId,
+        tenantId: tenant.id,
         name: args.name,
         date: args.date,
         time: args.time,
@@ -455,6 +481,22 @@ export class ChatService {
         phone: args.phone,
       },
     });
+
+    // Automation: NEW_APPOINTMENT trigger (fire-and-forget)
+    this.automationRunner
+      .evaluate({
+        trigger: 'NEW_APPOINTMENT',
+        tenant,
+        data: {
+          name: args.name || '',
+          phone: args.phone || '',
+          date: args.date || '',
+          time: args.time || '',
+          service: args.service || '',
+        },
+      })
+      .catch((err) => this.logger.error('Automation NEW_APPOINTMENT eval failed', err));
+
     return `Appointment request created for ${args.name}. The business owner will confirm.`;
   }
 
