@@ -2,6 +2,7 @@ import { Component, inject, signal, computed, OnInit, OnDestroy, ViewChild, Elem
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { LucideAngularModule, Search, Send, Bot, UserRound, ChevronLeft, ChevronUp, Archive, Inbox, AlertCircle } from 'lucide-angular';
+import { ActivatedRoute } from '@angular/router';
 import { ApiService } from '../core/services/api.service';
 import { TenantService } from '../core/services/tenant.service';
 import { BotSwitcherComponent } from '../core/components/bot-switcher.component';
@@ -752,6 +753,7 @@ import { BotSwitcherComponent } from '../core/components/bot-switcher.component'
 export class ConversationsComponent implements OnInit, OnDestroy, AfterViewChecked {
   private api = inject(ApiService);
   private tenantService = inject(TenantService);
+  private route = inject(ActivatedRoute);
 
   SearchIcon = Search;
   SendIcon = Send;
@@ -807,6 +809,10 @@ export class ConversationsComponent implements OnInit, OnDestroy, AfterViewCheck
     this.selectedId.set(null);
     this.messages.set([]);
     this.sendError.set('');
+    const phoneFilter = this.route.snapshot.queryParamMap.get('phone');
+    if (phoneFilter) {
+      this.searchQuery = phoneFilter;
+    }
     this.loadConversations();
   }
 

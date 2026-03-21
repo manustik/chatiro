@@ -65,7 +65,7 @@ import { BotSwitcherComponent } from '../core/components/bot-switcher.component'
             } @else if (contacts().length) {
               <div class="card-list">
                 @for (contact of contacts(); track contact.id) {
-                  <a class="glass-card item-card contact-card" routerLink="/conversations">
+                  <a class="glass-card item-card contact-card" [routerLink]="['/conversations']" [queryParams]="{ phone: contact.phone }">
                     <div class="item-header">
                       <div class="item-avatar contact">
                         <span class="avatar-initial">{{ (contact.name || contact.phone)?.[0]?.toUpperCase() || '?' }}</span>
