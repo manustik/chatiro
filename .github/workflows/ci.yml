@@ -51,7 +51,10 @@ jobs:
       - run: pnpm install --frozen-lockfile
 
       - name: Build shared libs and generate Prisma Client
-        run: pnpm --filter @chatiro/utils build && pnpm --filter @chatiro/dtos build && npx prisma generate --schema=backend/platform/prisma/schema.prisma
+        run: |
+          pnpm --filter @chatiro/utils build
+          pnpm --filter @chatiro/dtos build
+          cd backend/platform && DATABASE_URL="postgresql://dummy:dummy@localhost:5432/dummy" DIRECT_URL="postgresql://dummy:dummy@localhost:5432/dummy" npx prisma@6.19.2 generate
 
       - name: Run tests
         run: pnpm --filter ${{ matrix.service }} test -- --ci --forceExit
