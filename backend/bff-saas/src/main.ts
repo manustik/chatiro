@@ -1,6 +1,9 @@
 import { config } from 'dotenv';
 config({ path: '../../.env' });
 
+import { initSentry } from '@chatiro/utils';
+initSentry('bff-saas');
+
 import { NestFactory } from '@nestjs/core';
 import helmet from 'helmet';
 import { AllExceptionsFilter, validateEnv } from '@chatiro/utils';
@@ -25,6 +28,8 @@ async function bootstrap() {
     allowedHeaders: ['Content-Type', 'Authorization'],
     credentials: true,
   });
+
+  app.enableShutdownHooks();
 
   const port = process.env.BFF_SAAS_PORT ?? 3020;
   await app.listen(port);

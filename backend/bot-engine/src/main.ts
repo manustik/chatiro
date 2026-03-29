@@ -1,6 +1,9 @@
 import { config } from 'dotenv';
 config({ path: '../../.env' });
 
+import { initSentry } from '@chatiro/utils';
+initSentry('bot-engine');
+
 import { NestFactory } from '@nestjs/core';
 import helmet from 'helmet';
 import { AllExceptionsFilter, validateEnv } from '@chatiro/utils';
@@ -20,6 +23,8 @@ async function bootstrap() {
     : ['http://localhost:3011'];
 
   app.enableCors({ origin: corsOrigins });
+
+  app.enableShutdownHooks();
 
   const port = process.env.BOT_ENGINE_PORT ?? 3030;
   await app.listen(port);
