@@ -1,6 +1,7 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { ConfigService } from '@nestjs/config';
 import { ChatService } from './chat.service';
+import { AutomationRunnerService } from './automation-runner.service';
 import { PrismaService } from '../../prisma';
 
 // Mock global fetch
@@ -86,6 +87,12 @@ describe('ChatService', () => {
               return map[key];
             }),
             get: jest.fn((key: string) => undefined),
+          },
+        },
+        {
+          provide: AutomationRunnerService,
+          useValue: {
+            evaluate: jest.fn().mockResolvedValue(undefined),
           },
         },
       ],
