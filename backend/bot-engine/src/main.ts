@@ -4,9 +4,9 @@ config({ path: '../../.env' });
 import { initSentry } from '@chatiro/utils';
 initSentry('bot-engine');
 
+import { AllExceptionsFilter, validateEnv } from '@chatiro/utils';
 import { NestFactory } from '@nestjs/core';
 import helmet from 'helmet';
-import { AllExceptionsFilter, validateEnv } from '@chatiro/utils';
 import { AppModule } from './app.module';
 
 validateEnv(['DATABASE_URL', 'SENTINEL_AI_URL', 'PLATFORM_URL']);

@@ -197,12 +197,8 @@ export class KnowledgeService {
           current = '';
         } else {
           // Start new chunk with overlap from previous
-          const overlapText = current
-            ? current.slice(-overlap).trim()
-            : '';
-          current = overlapText
-            ? overlapText + '\n\n' + trimmed
-            : trimmed;
+          const overlapText = current ? current.slice(-overlap).trim() : '';
+          current = overlapText ? overlapText + '\n\n' + trimmed : trimmed;
         }
       }
     }

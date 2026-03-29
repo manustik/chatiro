@@ -17,9 +17,7 @@ export async function withRetry<T>(
       lastError = error;
       if (attempt < retries) {
         onRetry?.(error, attempt + 1);
-        await new Promise((r) =>
-          setTimeout(r, delay * Math.pow(backoff, attempt)),
-        );
+        await new Promise((r) => setTimeout(r, delay * backoff ** attempt));
       }
     }
   }

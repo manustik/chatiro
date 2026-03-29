@@ -46,6 +46,7 @@ describe('WhatsAppController', () => {
           provide: ConfigService,
           useValue: {
             getOrThrow: jest.fn(() => 'http://localhost:3030'),
+            get: jest.fn(() => undefined),
           },
         },
       ],
@@ -201,7 +202,9 @@ describe('WhatsAppController', () => {
         messagesUsed: 5,
         messagesPerMonth: 1000,
       });
-      (prisma.whatsAppMessageLog.findUnique as jest.Mock).mockResolvedValue(null);
+      (prisma.whatsAppMessageLog.findUnique as jest.Mock).mockResolvedValue(
+        null,
+      );
       (prisma.whatsAppConversation.upsert as jest.Mock).mockResolvedValue({
         id: BigInt(42),
       });
@@ -368,7 +371,9 @@ describe('WhatsAppController', () => {
       const thirtyOneMinutesAgo = new Date(Date.now() - 31 * 60 * 1000);
 
       (prisma.tenant.findUnique as jest.Mock).mockResolvedValue(activeTenant);
-      (prisma.whatsAppMessageLog.findUnique as jest.Mock).mockResolvedValue(null);
+      (prisma.whatsAppMessageLog.findUnique as jest.Mock).mockResolvedValue(
+        null,
+      );
       (prisma.whatsAppConversation.upsert as jest.Mock).mockResolvedValue({
         id: BigInt(10),
         handedOffToAgent: true,
@@ -409,7 +414,9 @@ describe('WhatsAppController', () => {
       const fiveMinutesAgo = new Date(Date.now() - 5 * 60 * 1000);
 
       (prisma.tenant.findUnique as jest.Mock).mockResolvedValue(activeTenant);
-      (prisma.whatsAppMessageLog.findUnique as jest.Mock).mockResolvedValue(null);
+      (prisma.whatsAppMessageLog.findUnique as jest.Mock).mockResolvedValue(
+        null,
+      );
       (prisma.whatsAppConversation.upsert as jest.Mock).mockResolvedValue({
         id: BigInt(10),
         handedOffToAgent: true,

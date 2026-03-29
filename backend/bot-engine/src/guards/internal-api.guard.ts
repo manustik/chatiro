@@ -1,10 +1,10 @@
 import {
+  type CanActivate,
+  type ExecutionContext,
   Injectable,
-  CanActivate,
-  ExecutionContext,
   UnauthorizedException,
 } from '@nestjs/common';
-import { ConfigService } from '@nestjs/config';
+import type { ConfigService } from '@nestjs/config';
 
 @Injectable()
 export class InternalApiGuard implements CanActivate {

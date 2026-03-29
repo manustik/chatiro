@@ -47,6 +47,7 @@ describe('WhatsAppService', () => {
           provide: ConfigService,
           useValue: {
             getOrThrow: jest.fn(() => 'http://localhost:3011'),
+            get: jest.fn(() => undefined),
           },
         },
       ],
@@ -103,7 +104,9 @@ describe('WhatsAppService', () => {
 
     it('should provision instance if none exists', async () => {
       const tenantNoInstance = { ...mockTenant, whatsappInstanceId: null };
-      (prisma.tenant.findUnique as jest.Mock).mockResolvedValue(tenantNoInstance);
+      (prisma.tenant.findUnique as jest.Mock).mockResolvedValue(
+        tenantNoInstance,
+      );
       (evolution.createInstance as jest.Mock).mockResolvedValue({});
       (prisma.tenant.update as jest.Mock).mockResolvedValue({});
       (evolution.getQrCode as jest.Mock).mockResolvedValue({
@@ -120,7 +123,9 @@ describe('WhatsAppService', () => {
   describe('getConnectionStatus', () => {
     it('should return disconnected if no instance', async () => {
       const tenantNoInstance = { ...mockTenant, whatsappInstanceId: null };
-      (prisma.tenant.findUnique as jest.Mock).mockResolvedValue(tenantNoInstance);
+      (prisma.tenant.findUnique as jest.Mock).mockResolvedValue(
+        tenantNoInstance,
+      );
 
       const result = await service.getConnectionStatus('tenant-1');
       expect(result).toEqual({ status: 'disconnected' });
@@ -153,7 +158,9 @@ describe('WhatsAppService', () => {
 
     it('should map close state to disconnected', async () => {
       const connectedTenant = { ...mockTenant, whatsappConnected: true };
-      (prisma.tenant.findUnique as jest.Mock).mockResolvedValue(connectedTenant);
+      (prisma.tenant.findUnique as jest.Mock).mockResolvedValue(
+        connectedTenant,
+      );
       (evolution.getConnectionState as jest.Mock).mockResolvedValue({
         state: 'close',
       });
@@ -229,7 +236,7 @@ describe('WhatsAppService', () => {
 
       expect(prisma.tenant.update).toHaveBeenCalledWith({
         where: { slug: 'test-business' },
-        data: { whatsappConnected: true },
+        data: { whatsappConnected: true, status: 'ACTIVE' },
       });
     });
   });

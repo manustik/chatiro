@@ -102,9 +102,7 @@ export class WhatsAppController {
           where: { id: conversation.id },
           data: { handedOffToAgent: false, lastAgentResponseAt: null },
         });
-        this.logger.log(
-          `Conversation ${conversation.id} returned to bot mode`,
-        );
+        this.logger.log(`Conversation ${conversation.id} returned to bot mode`);
         return { ok: true, action: 'returned_to_bot' };
       }
 
@@ -199,8 +197,7 @@ export class WhatsAppController {
 
     // Check handoff timeout (30 min without agent response → return to bot)
     if (conversation.handedOffToAgent && conversation.lastAgentResponseAt) {
-      const elapsed =
-        Date.now() - conversation.lastAgentResponseAt.getTime();
+      const elapsed = Date.now() - conversation.lastAgentResponseAt.getTime();
       const timeoutMs = 30 * 60 * 1000; // 30 minutes
 
       if (elapsed > timeoutMs) {

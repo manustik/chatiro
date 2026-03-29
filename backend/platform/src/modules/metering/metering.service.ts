@@ -16,7 +16,9 @@ export class MeteringService {
     const prev = new Date(now.getFullYear(), now.getMonth() - 1, 1);
     const month = `${prev.getFullYear()}-${String(prev.getMonth() + 1).padStart(2, '0')}`;
 
-    this.logger.log(`Archiving usage for month ${month} and resetting counters`);
+    this.logger.log(
+      `Archiving usage for month ${month} and resetting counters`,
+    );
 
     const tenants = await this.prisma.tenant.findMany({
       where: { messagesUsed: { gt: 0 } },
