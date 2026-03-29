@@ -11,6 +11,7 @@ import { InboxModule } from './modules/inbox';
 import { BillingModule } from './modules/billing';
 import { CampaignsModule } from './modules/campaigns';
 import { AutomationsModule } from './modules/automations';
+import { HealthModule } from './health';
 
 @Module({
   imports: [
@@ -26,6 +27,7 @@ import { AutomationsModule } from './modules/automations';
     BillingModule,
     CampaignsModule,
     AutomationsModule,
+    HealthModule,
   ],
 })
 export class AppModule {}

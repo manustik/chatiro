@@ -5,6 +5,7 @@ import { PrismaModule } from './prisma';
 import { WhatsAppModule } from './modules/whatsapp';
 import { KnowledgeModule } from './modules/knowledge';
 import { MeteringModule } from './modules/metering';
+import { HealthModule } from './health';
 
 @Module({
   imports: [
@@ -14,6 +15,7 @@ import { MeteringModule } from './modules/metering';
     WhatsAppModule,
     KnowledgeModule,
     MeteringModule,
+    HealthModule,
   ],
 })
 export class AppModule {}
