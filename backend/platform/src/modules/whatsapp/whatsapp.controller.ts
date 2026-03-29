@@ -10,6 +10,7 @@ import {
 import { ConfigService } from '@nestjs/config';
 import { PrismaService } from '../../prisma';
 import { WhatsAppService } from './whatsapp.service';
+import { fetchWithTimeout } from '@chatiro/utils';
 
 @Controller('whatsapp')
 export class WhatsAppController {
@@ -215,13 +216,14 @@ export class WhatsAppController {
 
     // Forward to Bot Engine (it will check handedOffToAgent itself)
     try {
-      const res = await fetch(
+      const res = await fetchWithTimeout(
         `${this.botEngineUrl}/api/v1/chat/whatsapp/webhook`,
         {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
             'x-tenant-id': tenant.id,
+            'x-internal-secret': this.config.get('INTERNAL_API_SECRET') || '',
           },
           body: JSON.stringify({
             tenantId: tenant.id,
@@ -231,6 +233,7 @@ export class WhatsAppController {
             pushName: message.pushName ?? '',
             conversationId: conversation.id.toString(),
           }),
+          timeout: 10000,
         },
       );
 
