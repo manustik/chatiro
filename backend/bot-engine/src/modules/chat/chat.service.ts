@@ -3,6 +3,7 @@ import { ConfigService } from '@nestjs/config';
 import { PrismaService } from '../../prisma';
 import { Tenant, TenantTool } from '@prisma/client';
 import { AutomationRunnerService } from './automation-runner.service';
+import { fetchWithTimeout, withRetry } from '@chatiro/utils';
 
 interface TenantConfig {
   tenant: Tenant;
@@ -245,32 +246,42 @@ export class ChatService {
     tenantId: string,
   ): Promise<any> {
     try {
-      const res = await fetch(
-        `${this.sentinelUrl}/api/v1/ai/chat/completion`,
+      const data = await withRetry(
+        async () => {
+          const res = await fetchWithTimeout(
+            `${this.sentinelUrl}/api/v1/ai/chat/completion`,
+            {
+              method: 'POST',
+              headers: {
+                'Content-Type': 'application/json',
+                'x-tenant': tenantId,
+              },
+              body: JSON.stringify({
+                model: this.aiModel,
+                messages: [
+                  { role: 'system', content: systemPrompt },
+                  ...messages,
+                ],
+                tools: tools.length > 0 ? tools : undefined,
+              }),
+              timeout: 60000,
+            },
+          );
+
+          if (!res.ok) {
+            throw new Error(`Sentinel AI error: ${res.status}`);
+          }
+
+          return await res.json() as any;
+        },
         {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            'x-tenant': tenantId,
-          },
-          body: JSON.stringify({
-            model: this.aiModel,
-            messages: [
-              { role: 'system', content: systemPrompt },
-              ...messages,
-            ],
-            tools: tools.length > 0 ? tools : undefined,
-          }),
+          retries: 2,
+          delay: 1000,
+          onRetry: (err, attempt) =>
+            this.logger.warn(`Sentinel AI retry ${attempt}: ${err.message}`),
         },
       );
 
-      if (!res.ok) {
-        this.logger.error(`Sentinel AI error: ${res.status}`);
-        return null;
-      }
-
-      const data = await res.json() as any;
-      // Sentinel returns { text, finishReason, usage, ... }
       return {
         content: data.text || data.choices?.[0]?.message?.content || null,
         tool_calls: data.toolCalls || data.choices?.[0]?.message?.tool_calls || null,
@@ -300,7 +311,7 @@ export class ChatService {
     ];
 
     try {
-      const res = await fetch(
+      const res = await fetchWithTimeout(
         `${this.sentinelUrl}/api/v1/ai/chat/completion`,
         {
           method: 'POST',
@@ -309,6 +320,7 @@ export class ChatService {
             'x-tenant': tenantId,
           },
           body: JSON.stringify({ model: this.aiModel, messages }),
+          timeout: 60000,
         },
       );
 
@@ -385,8 +397,9 @@ export class ChatService {
 
     // Search knowledge base chunks via Platform
     try {
-      const res = await fetch(
+      const res = await fetchWithTimeout(
         `${this.platformUrl}/api/v1/knowledge/${tenant.id}/search?query=${encodeURIComponent(query)}&topK=5`,
+        { timeout: 15000 },
       );
       if (res.ok) {
         const { chunks } = (await res.json()) as {
@@ -511,22 +524,33 @@ export class ChatService {
     }
 
     try {
-      const res = await fetch(
-        `${this.platformUrl}/api/v1/whatsapp/send`,
+      await withRetry(
+        async () => {
+          const res = await fetchWithTimeout(
+            `${this.platformUrl}/api/v1/whatsapp/send`,
+            {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                instanceName: tenant.whatsappInstanceId,
+                to,
+                text,
+              }),
+              timeout: 15000,
+            },
+          );
+
+          if (!res.ok) {
+            throw new Error(`Send response failed: ${res.status}`);
+          }
+        },
         {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            instanceName: tenant.whatsappInstanceId,
-            to,
-            text,
-          }),
+          retries: 2,
+          delay: 500,
+          onRetry: (err, attempt) =>
+            this.logger.warn(`WhatsApp send retry ${attempt}: ${err.message}`),
         },
       );
-
-      if (!res.ok) {
-        this.logger.error(`Send response failed: ${res.status}`);
-      }
     } catch (err) {
       this.logger.error('Failed to send WhatsApp response', err);
     }

@@ -2,6 +2,7 @@ import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { PrismaService } from '../../prisma';
 import { Tenant } from '@prisma/client';
+import { fetchWithTimeout } from '@chatiro/utils';
 
 interface AutomationCache {
   automations: any[];
@@ -103,7 +104,7 @@ export class AutomationRunnerService {
   ): Promise<void> {
     if (!tenant.whatsappInstanceId) return;
 
-    const res = await fetch(`${this.platformUrl}/api/v1/whatsapp/send`, {
+    const res = await fetchWithTimeout(`${this.platformUrl}/api/v1/whatsapp/send`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -111,6 +112,7 @@ export class AutomationRunnerService {
         to,
         text,
       }),
+      timeout: 15000,
     });
 
     if (!res.ok) {

@@ -7,6 +7,7 @@ import {
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { PrismaService } from '../../prisma';
+import { fetchWithTimeout } from '@chatiro/utils';
 
 const PLAN_ORDER = ['FREE_TRIAL', 'STARTER', 'PROFESSIONAL', 'ENTERPRISE'];
 
@@ -125,7 +126,7 @@ export class CampaignsService {
 
     for (const conv of conversations) {
       try {
-        const res = await fetch(
+        const res = await fetchWithTimeout(
           `${platformUrl}/api/v1/whatsapp/send`,
           {
             method: 'POST',
@@ -135,6 +136,7 @@ export class CampaignsService {
               phone: conv.phoneNumber,
               message: campaign.message,
             }),
+            timeout: 15000,
           },
         );
 
