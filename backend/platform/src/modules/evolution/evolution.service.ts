@@ -74,27 +74,20 @@ export class EvolutionService {
   async getConnectionState(
     instanceName: string,
   ): Promise<{ state: string; statusReason?: number }> {
-    const result = await this.request<{ instance: { state: string; statusReason?: number } }>(
-      'GET',
-      `/instance/connectionState/${instanceName}`,
-    );
+    const result = await this.request<{
+      instance: { state: string; statusReason?: number };
+    }>('GET', `/instance/connectionState/${instanceName}`);
     return result.instance;
   }
 
-  async fetchInstance(
-    instanceName: string,
-  ): Promise<any> {
+  async fetchInstance(instanceName: string): Promise<any> {
     return this.request(
       'GET',
       `/instance/fetchInstances?instanceName=${instanceName}`,
     );
   }
 
-  async sendText(
-    instanceName: string,
-    to: string,
-    text: string,
-  ): Promise<any> {
+  async sendText(instanceName: string, to: string, text: string): Promise<any> {
     return this.request('POST', `/message/sendText/${instanceName}`, {
       number: to,
       text,

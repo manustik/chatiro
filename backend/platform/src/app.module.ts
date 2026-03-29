@@ -1,11 +1,11 @@
 import { Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
 import { ScheduleModule } from '@nestjs/schedule';
-import { PrismaModule } from './prisma';
-import { WhatsAppModule } from './modules/whatsapp';
+import { HealthModule } from './health';
 import { KnowledgeModule } from './modules/knowledge';
 import { MeteringModule } from './modules/metering';
-import { HealthModule } from './health';
+import { WhatsAppModule } from './modules/whatsapp';
+import { PrismaModule } from './prisma';
 
 @Module({
   imports: [

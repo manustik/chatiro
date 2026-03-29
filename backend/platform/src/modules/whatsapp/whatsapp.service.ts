@@ -1,8 +1,4 @@
-import {
-  Injectable,
-  Logger,
-  NotFoundException,
-} from '@nestjs/common';
+import { Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { PrismaService } from '../../prisma';
 import { EvolutionService } from '../evolution';
@@ -23,7 +19,8 @@ export class WhatsAppService {
     private config: ConfigService,
   ) {
     this.platformUrl = this.config.getOrThrow('PLATFORM_URL');
-    this.webhookUrl = this.config.get('PLATFORM_WEBHOOK_URL') || this.platformUrl;
+    this.webhookUrl =
+      this.config.get('PLATFORM_WEBHOOK_URL') || this.platformUrl;
   }
 
   async provisionInstance(tenantId: string): Promise<string> {
@@ -188,7 +185,10 @@ export class WhatsAppService {
       });
     }
 
-    const statusMap: Record<string, 'connected' | 'disconnected' | 'connecting'> = {
+    const statusMap: Record<
+      string,
+      'connected' | 'disconnected' | 'connecting'
+    > = {
       open: 'connected',
       close: 'disconnected',
       connecting: 'connecting',

@@ -1,8 +1,8 @@
 import { Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
-import { PrismaModule } from './prisma';
-import { ChatModule } from './modules/chat';
 import { HealthModule } from './health';
+import { ChatModule } from './modules/chat';
+import { PrismaModule } from './prisma';
 
 @Module({
   imports: [

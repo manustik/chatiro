@@ -1,6 +1,8 @@
-import { Body, Controller, Headers, Logger, Post } from '@nestjs/common';
+import { Body, Controller, Headers, Logger, Post, UseGuards } from '@nestjs/common';
+import { InternalApiGuard } from '../../guards/internal-api.guard';
 import { ChatService } from './chat.service';
 
+@UseGuards(InternalApiGuard)
 @Controller('chat')
 export class ChatController {
   private readonly logger = new Logger(ChatController.name);

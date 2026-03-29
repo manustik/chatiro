@@ -10,6 +10,7 @@ import {
 import { ConfigService } from '@nestjs/config';
 import { PrismaService } from '../../prisma';
 import { WhatsAppService } from './whatsapp.service';
+import { fetchWithTimeout } from '@chatiro/utils';
 
 @Controller('whatsapp')
 export class WhatsAppController {
@@ -101,9 +102,7 @@ export class WhatsAppController {
           where: { id: conversation.id },
           data: { handedOffToAgent: false, lastAgentResponseAt: null },
         });
-        this.logger.log(
-          `Conversation ${conversation.id} returned to bot mode`,
-        );
+        this.logger.log(`Conversation ${conversation.id} returned to bot mode`);
         return { ok: true, action: 'returned_to_bot' };
       }
 
@@ -198,8 +197,7 @@ export class WhatsAppController {
 
     // Check handoff timeout (30 min without agent response → return to bot)
     if (conversation.handedOffToAgent && conversation.lastAgentResponseAt) {
-      const elapsed =
-        Date.now() - conversation.lastAgentResponseAt.getTime();
+      const elapsed = Date.now() - conversation.lastAgentResponseAt.getTime();
       const timeoutMs = 30 * 60 * 1000; // 30 minutes
 
       if (elapsed > timeoutMs) {
@@ -215,13 +213,14 @@ export class WhatsAppController {
 
     // Forward to Bot Engine (it will check handedOffToAgent itself)
     try {
-      const res = await fetch(
+      const res = await fetchWithTimeout(
         `${this.botEngineUrl}/api/v1/chat/whatsapp/webhook`,
         {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
             'x-tenant-id': tenant.id,
+            'x-internal-secret': this.config.get('INTERNAL_API_SECRET') || '',
           },
           body: JSON.stringify({
             tenantId: tenant.id,
@@ -231,6 +230,7 @@ export class WhatsAppController {
             pushName: message.pushName ?? '',
             conversationId: conversation.id.toString(),
           }),
+          timeout: 10000,
         },
       );
 
