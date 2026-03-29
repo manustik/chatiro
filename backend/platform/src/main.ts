@@ -1,19 +1,32 @@
+import { config } from 'dotenv';
+config({ path: '../../.env' });
+
 import { NestFactory } from '@nestjs/core';
+import helmet from 'helmet';
+import { AllExceptionsFilter, validateEnv } from '@chatiro/utils';
 import { AppModule } from './app.module';
-import { AllExceptionsFilter } from '@chatiro/utils';
+
+validateEnv([
+  'DATABASE_URL',
+  'DIRECT_URL',
+  'SUPABASE_URL',
+  'OPENAI_API_KEY',
+  'EVOLUTION_API_URL',
+  'EVOLUTION_API_KEY',
+]);
 
 async function bootstrap() {
   const app = await NestFactory.create(AppModule);
 
+  app.use(helmet());
   app.useGlobalFilters(new AllExceptionsFilter());
   app.setGlobalPrefix('api/v1');
-  app.enableCors({
-    origin: [
-      'http://localhost:4200',
-      'http://localhost:3020',
-      'http://localhost:3030',
-    ],
-  });
+
+  const corsOrigins = process.env.CORS_ORIGINS
+    ? process.env.CORS_ORIGINS.split(',').map((o) => o.trim())
+    : ['http://localhost:4200', 'http://localhost:3020', 'http://localhost:3030'];
+
+  app.enableCors({ origin: corsOrigins });
 
   const port = process.env.PLATFORM_PORT ?? 3011;
   await app.listen(port);

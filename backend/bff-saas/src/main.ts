@@ -1,14 +1,26 @@
+import { config } from 'dotenv';
+config({ path: '../../.env' });
+
 import { NestFactory } from '@nestjs/core';
+import helmet from 'helmet';
+import { AllExceptionsFilter, validateEnv } from '@chatiro/utils';
 import { AppModule } from './app.module';
-import { AllExceptionsFilter } from '@chatiro/utils';
+
+validateEnv(['DATABASE_URL', 'SUPABASE_URL', 'SUPABASE_ANON_KEY']);
 
 async function bootstrap() {
   const app = await NestFactory.create(AppModule, { rawBody: true });
 
+  app.use(helmet());
   app.useGlobalFilters(new AllExceptionsFilter());
   app.setGlobalPrefix('api/v1');
+
+  const corsOrigins = process.env.CORS_ORIGINS
+    ? process.env.CORS_ORIGINS.split(',').map((o) => o.trim())
+    : ['http://localhost:4200'];
+
   app.enableCors({
-    origin: ['http://localhost:4200'],
+    origin: corsOrigins,
     methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
     allowedHeaders: ['Content-Type', 'Authorization'],
     credentials: true,

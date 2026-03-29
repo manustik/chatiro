@@ -1,15 +1,25 @@
+import { config } from 'dotenv';
+config({ path: '../../.env' });
+
 import { NestFactory } from '@nestjs/core';
+import helmet from 'helmet';
+import { AllExceptionsFilter, validateEnv } from '@chatiro/utils';
 import { AppModule } from './app.module';
-import { AllExceptionsFilter } from '@chatiro/utils';
+
+validateEnv(['DATABASE_URL', 'SENTINEL_AI_URL', 'PLATFORM_URL']);
 
 async function bootstrap() {
   const app = await NestFactory.create(AppModule);
 
+  app.use(helmet());
   app.useGlobalFilters(new AllExceptionsFilter());
   app.setGlobalPrefix('api/v1');
-  app.enableCors({
-    origin: ['http://localhost:3011'],
-  });
+
+  const corsOrigins = process.env.CORS_ORIGINS
+    ? process.env.CORS_ORIGINS.split(',').map((o) => o.trim())
+    : ['http://localhost:3011'];
+
+  app.enableCors({ origin: corsOrigins });
 
   const port = process.env.BOT_ENGINE_PORT ?? 3030;
   await app.listen(port);
