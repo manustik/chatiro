@@ -1,7 +1,7 @@
-import { Component, inject, signal, computed } from '@angular/core';
+import { Component, inject, signal, computed, OnInit } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { MatSnackBar, MatSnackBarModule } from '@angular/material/snack-bar';
-import { LucideAngularModule, Save, Upload, Trash2, FileText, Search } from 'lucide-angular';
+import { LucideAngularModule, Save, Upload, Trash2, FileText, Search, Wand2 } from 'lucide-angular';
 import { ApiService } from '../core/services/api.service';
 import { BotSwitcherComponent } from '../core/components/bot-switcher.component';
 
@@ -39,6 +39,41 @@ interface SearchResult {
           <!-- Left: Bot Config -->
           <div class="col">
             <h2 class="section-title">Perfil del bot</h2>
+
+            <!-- Sector template selector -->
+            <div class="glass-card template-card">
+              <div class="template-row">
+                <div class="template-info">
+                  <lucide-icon [img]="WandIcon" [size]="18"></lucide-icon>
+                  <span>Usar plantilla de sector</span>
+                </div>
+                <div class="template-controls">
+                  <select
+                    class="input template-select"
+                    [(ngModel)]="selectedSector"
+                    [disabled]="applyingTemplate()"
+                  >
+                    <option value="">Seleccionar sector...</option>
+                    @for (tpl of sectorTemplates(); track tpl.sector) {
+                      <option [value]="tpl.sector">{{ tpl.label }}</option>
+                    }
+                  </select>
+                  <button
+                    class="btn-primary btn-template"
+                    (click)="applyTemplate()"
+                    [disabled]="!selectedSector || applyingTemplate()"
+                  >
+                    @if (applyingTemplate()) {
+                      <div class="btn-spinner"></div>
+                      Aplicando...
+                    } @else {
+                      Aplicar
+                    }
+                  </button>
+                </div>
+              </div>
+            </div>
+
             <div class="glass-card config-card">
               <form (ngSubmit)="save()">
                 <div class="form-group">
@@ -290,6 +325,50 @@ interface SearchResult {
 
     .full-width-section {
       margin-top: 32px;
+    }
+
+    .template-card {
+      padding: 16px 20px;
+      margin-bottom: 16px;
+      border: 1px dashed var(--border-glass);
+    }
+
+    .template-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+
+    .template-info {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--text-secondary);
+      white-space: nowrap;
+    }
+
+    .template-controls {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex: 1;
+      justify-content: flex-end;
+    }
+
+    .template-select {
+      max-width: 240px;
+      min-width: 180px;
+    }
+
+    .btn-template {
+      margin-top: 0;
+      padding: 10px 20px;
+      font-size: 13px;
+      white-space: nowrap;
     }
 
     .config-card {
@@ -620,7 +699,7 @@ interface SearchResult {
     }
   `,
 })
-export class BotConfigComponent {
+export class BotConfigComponent implements OnInit {
   private api = inject(ApiService);
   private snack = inject(MatSnackBar);
 
@@ -638,6 +717,11 @@ export class BotConfigComponent {
   TrashIcon = Trash2;
   FileIcon = FileText;
   SearchIcon = Search;
+  WandIcon = Wand2;
+
+  sectorTemplates = signal<any[]>([]);
+  selectedSector = '';
+  applyingTemplate = signal(false);
 
   searchQuery = '';
 
@@ -664,6 +748,30 @@ export class BotConfigComponent {
     businessDescription: '',
     sector: '',
   };
+
+  ngOnInit() {
+    this.api.getSectorTemplates().subscribe({
+      next: (res) => this.sectorTemplates.set(res.templates),
+    });
+  }
+
+  applyTemplate() {
+    const t = this.tenant();
+    if (!t || !this.selectedSector) return;
+
+    this.applyingTemplate.set(true);
+    this.api.applyTemplate(t.id, this.selectedSector).subscribe({
+      next: (res) => {
+        this.applyingTemplate.set(false);
+        this.loadTenantConfig(res.tenant);
+        this.snack.open('Plantilla aplicada correctamente', 'OK', { duration: 3000 });
+      },
+      error: () => {
+        this.applyingTemplate.set(false);
+        this.snack.open('Error al aplicar plantilla', 'OK', { duration: 3000, panelClass: 'snack-error' });
+      },
+    });
+  }
 
   onBotChanged(t: any) {
     this.loadTenantConfig(t);

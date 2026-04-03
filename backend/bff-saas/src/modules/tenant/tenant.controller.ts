@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   Body,
   Controller,
   Delete,
@@ -15,6 +16,7 @@ import {
   CreateTenantSchema,
   UpdateTenantConfigSchema,
 } from '@chatiro/dtos';
+import { SECTOR_TEMPLATES } from './sector-templates';
 
 @Controller('tenant')
 export class TenantController {
@@ -59,10 +61,29 @@ export class TenantController {
     return { tenant };
   }
 
+  @Get('sector-templates')
+  getSectorTemplates() {
+    return { templates: Object.values(SECTOR_TEMPLATES) };
+  }
+
   @Get('slug/check')
   async checkSlug(@Query('slug') slug: string) {
     const available = await this.tenantService.isSlugAvailable(slug);
     return { slug, available };
+  }
+
+  @Post(':id/apply-template')
+  @UseGuards(SupabaseGuard)
+  async applyTemplate(
+    @Param('id') tenantId: string,
+    @CurrentUser('id') userId: string,
+    @Body() body: { sector: string },
+  ) {
+    const template = SECTOR_TEMPLATES[body.sector];
+    if (!template) throw new BadRequestException('Unknown sector');
+
+    const tenant = await this.tenantService.applyTemplate(tenantId, userId, template);
+    return { tenant };
   }
 
   @Delete(':id')
