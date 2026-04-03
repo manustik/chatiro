@@ -1,21 +1,32 @@
 import { Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
-import { HealthModule } from './health';
-import { AnalyticsModule } from './modules/analytics';
+import { LoggerModule } from 'nestjs-pino';
+import { PrismaModule } from './prisma';
 import { AuthModule } from './modules/auth';
-import { AutomationsModule } from './modules/automations';
-import { BillingModule } from './modules/billing';
-import { CampaignsModule } from './modules/campaigns';
-import { CrmModule } from './modules/crm';
-import { InboxModule } from './modules/inbox';
-import { KnowledgeBffModule } from './modules/knowledge';
 import { TenantModule } from './modules/tenant';
 import { WhatsAppBffModule } from './modules/whatsapp';
-import { PrismaModule } from './prisma';
+import { KnowledgeBffModule } from './modules/knowledge';
+import { CrmModule } from './modules/crm';
+import { AnalyticsModule } from './modules/analytics';
+import { InboxModule } from './modules/inbox';
+import { BillingModule } from './modules/billing';
+import { CampaignsModule } from './modules/campaigns';
+import { AutomationsModule } from './modules/automations';
+import { HealthModule } from './health';
 
 @Module({
   imports: [
     ConfigModule.forRoot({ isGlobal: true, envFilePath: '../../.env' }),
+    LoggerModule.forRoot({
+      pinoHttp: {
+        transport:
+          process.env.NODE_ENV !== 'production'
+            ? { target: 'pino-pretty', options: { colorize: true, singleLine: true } }
+            : undefined,
+        level: process.env.LOG_LEVEL || 'info',
+        autoLogging: false,
+      },
+    }),
     PrismaModule,
     AuthModule,
     TenantModule,
