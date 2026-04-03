@@ -21,5 +21,8 @@ WORKDIR /app
 COPY --from=base /app/backend/bff-saas/dist ./dist
 COPY --from=base /app/backend/bff-saas/node_modules ./node_modules
 
+RUN addgroup -g 1001 -S nodejs && adduser -S chatiro -u 1001
+USER chatiro
+
 EXPOSE 3020
 CMD ["node", "dist/main.js"]

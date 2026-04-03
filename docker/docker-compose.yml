@@ -14,6 +14,7 @@ services:
       - platform
       - bff-saas
       - bot-engine
+      - dashboard
     restart: unless-stopped
     networks:
       - chatiro
@@ -29,6 +30,12 @@ services:
     depends_on:
       - chromadb
     restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://localhost:3011/api/v1/health/liveness"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
     networks:
       - chatiro
 
@@ -43,6 +50,12 @@ services:
     depends_on:
       - platform
     restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://localhost:3020/api/v1/health/liveness"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
     networks:
       - chatiro
 
@@ -56,6 +69,23 @@ services:
       - '3030'
     depends_on:
       - platform
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://localhost:3030/api/v1/health/liveness"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+    networks:
+      - chatiro
+
+  # ── Dashboard (Angular SPA) ───────────────────
+  dashboard:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile.dashboard
+    expose:
+      - '80'
     restart: unless-stopped
     networks:
       - chatiro
