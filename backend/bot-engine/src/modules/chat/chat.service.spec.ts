@@ -2,6 +2,7 @@ import { Test, TestingModule } from '@nestjs/testing';
 import { ConfigService } from '@nestjs/config';
 import { ChatService } from './chat.service';
 import { AutomationRunnerService } from './automation-runner.service';
+import { EmailNotificationService } from './email-notification.service';
 import { PrismaService } from '../../prisma';
 
 // Mock global fetch
@@ -93,6 +94,13 @@ describe('ChatService', () => {
           provide: AutomationRunnerService,
           useValue: {
             evaluate: jest.fn().mockResolvedValue(undefined),
+          },
+        },
+        {
+          provide: EmailNotificationService,
+          useValue: {
+            notifyNewLead: jest.fn().mockResolvedValue(undefined),
+            notifyNewAppointment: jest.fn().mockResolvedValue(undefined),
           },
         },
       ],

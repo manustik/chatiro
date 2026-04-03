@@ -3,6 +3,7 @@ import { ConfigService } from '@nestjs/config';
 import { PrismaService } from '../../prisma';
 import { Tenant, TenantTool } from '@prisma/client';
 import { AutomationRunnerService } from './automation-runner.service';
+import { EmailNotificationService } from './email-notification.service';
 import { fetchWithTimeout, withRetry } from '@chatiro/utils';
 
 interface TenantConfig {
@@ -33,6 +34,7 @@ export class ChatService {
     private prisma: PrismaService,
     private config: ConfigService,
     private automationRunner: AutomationRunnerService,
+    private emailNotification: EmailNotificationService,
   ) {
     this.sentinelUrl = this.config.getOrThrow('SENTINEL_AI_URL');
     this.platformUrl = this.config.getOrThrow('PLATFORM_URL');
@@ -471,6 +473,13 @@ export class ChatService {
       })
       .catch((err) => this.logger.error('Automation NEW_LEAD eval failed', err));
 
+    // Email notification to owner (fire-and-forget)
+    if (tenant.ownerEmail) {
+      this.emailNotification
+        .notifyNewLead(tenant.ownerEmail, tenant.name, args)
+        .catch((err) => this.logger.error('Email NEW_LEAD failed', err));
+    }
+
     return `Lead captured: ${args.name}. The business owner will be notified.`;
   }
 
@@ -509,6 +518,13 @@ export class ChatService {
         },
       })
       .catch((err) => this.logger.error('Automation NEW_APPOINTMENT eval failed', err));
+
+    // Email notification to owner (fire-and-forget)
+    if (tenant.ownerEmail) {
+      this.emailNotification
+        .notifyNewAppointment(tenant.ownerEmail, tenant.name, args)
+        .catch((err) => this.logger.error('Email NEW_APPOINTMENT failed', err));
+    }
 
     return `Appointment request created for ${args.name}. The business owner will confirm.`;
   }
