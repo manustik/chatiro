@@ -534,8 +534,8 @@ export class ChatService {
     to: string,
     text: string,
   ): Promise<void> {
-    if (!tenant.whatsappInstanceId) {
-      this.logger.warn('No WhatsApp instance for tenant');
+    if (!tenant.whatsappConnected) {
+      this.logger.warn('WhatsApp not connected for tenant');
       return;
     }
 
@@ -548,7 +548,7 @@ export class ChatService {
               method: 'POST',
               headers: { 'Content-Type': 'application/json' },
               body: JSON.stringify({
-                instanceName: tenant.whatsappInstanceId,
+                tenantId: tenant.id,
                 to,
                 text,
               }),

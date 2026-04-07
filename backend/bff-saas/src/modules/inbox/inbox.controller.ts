@@ -163,17 +163,17 @@ export class InboxController {
     if (!conversation)
       throw new ForbiddenException('Conversation not found');
 
-    if (!tenant.whatsappInstanceId) {
+    if (!tenant.whatsappConnected) {
       throw new ForbiddenException('WhatsApp not connected');
     }
 
-    // Send via Platform → Evolution
+    // Send via Platform → Cloud API
     const res = await fetch(`${this.platformUrl}/api/v1/whatsapp/send`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        instanceName: tenant.whatsappInstanceId,
-        to: `${conversation.phoneNumber}@s.whatsapp.net`,
+        tenantId: tenant.id,
+        to: conversation.phoneNumber,
         text: body.message,
       }),
     });

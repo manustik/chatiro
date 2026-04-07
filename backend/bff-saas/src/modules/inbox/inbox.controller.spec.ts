@@ -18,7 +18,7 @@ describe('InboxController', () => {
     id: tenantId,
     ownerId: userId,
     slug: 'test-shop',
-    whatsappInstanceId: 'saas-test-shop',
+    whatsappConnected: true,
   };
 
   beforeEach(async () => {
@@ -167,7 +167,7 @@ describe('InboxController', () => {
     it('should throw if WhatsApp not connected', async () => {
       (prisma.tenant.findFirst as jest.Mock).mockResolvedValue({
         ...tenant,
-        whatsappInstanceId: null,
+        whatsappConnected: false,
       });
       (prisma.whatsAppConversation.findFirst as jest.Mock).mockResolvedValue({
         id: BigInt(1),

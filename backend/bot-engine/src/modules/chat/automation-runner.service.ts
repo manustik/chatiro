@@ -102,13 +102,13 @@ export class AutomationRunnerService {
     to: string,
     text: string,
   ): Promise<void> {
-    if (!tenant.whatsappInstanceId) return;
+    if (!tenant.whatsappConnected) return;
 
     const res = await fetchWithTimeout(`${this.platformUrl}/api/v1/whatsapp/send`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        instanceName: tenant.whatsappInstanceId,
+        tenantId: tenant.id,
         to,
         text,
       }),
