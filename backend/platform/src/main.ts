@@ -7,6 +7,7 @@ initSentry('platform');
 import { AllExceptionsFilter, validateEnv } from '@chatiro/utils';
 import { NestFactory } from '@nestjs/core';
 import helmet from 'helmet';
+import { Logger } from 'nestjs-pino';
 import { AppModule } from './app.module';
 
 validateEnv([
@@ -20,6 +21,8 @@ validateEnv([
 
 async function bootstrap() {
   const app = await NestFactory.create(AppModule);
+
+  app.useLogger(app.get(Logger));
 
   app.use(helmet());
   app.useGlobalFilters(new AllExceptionsFilter());

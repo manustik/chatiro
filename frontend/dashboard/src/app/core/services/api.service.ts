@@ -20,6 +20,14 @@ export class ApiService {
     return this.http.patch<{ tenant: any }>(`${this.baseUrl}/tenant/${tenantId}/config`, config);
   }
 
+  getSectorTemplates() {
+    return this.http.get<{ templates: any[] }>(`${this.baseUrl}/tenant/sector-templates`);
+  }
+
+  applyTemplate(tenantId: string, sector: string) {
+    return this.http.post<{ tenant: any }>(`${this.baseUrl}/tenant/${tenantId}/apply-template`, { sector });
+  }
+
   checkSlug(slug: string) {
     return this.http.get<{ slug: string; available: boolean }>(`${this.baseUrl}/tenant/slug/check`, {
       params: { slug },

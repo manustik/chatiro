@@ -6,6 +6,7 @@ import {
 } from '@nestjs/common';
 import { PrismaService } from '../../prisma';
 import { Prisma } from '@prisma/client';
+import type { SectorTemplate } from './sector-templates';
 
 const PLAN_LIMITS: Record<string, { maxBots: number; messagesPerMonth: number; maxDocs: number }> = {
   FREE_TRIAL: { maxBots: 1, messagesPerMonth: 100, maxDocs: 3 },
@@ -116,6 +117,31 @@ export class TenantService {
     return this.prisma.tenant.update({
       where: { id },
       data: config,
+    });
+  }
+
+  async applyTemplate(
+    id: string,
+    ownerId: string,
+    template: SectorTemplate,
+  ) {
+    const tenant = await this.prisma.tenant.findFirst({
+      where: { id, ownerId },
+    });
+    if (!tenant) {
+      throw new NotFoundException('Tenant not found');
+    }
+
+    return this.prisma.tenant.update({
+      where: { id },
+      data: {
+        botName: template.botName,
+        welcomeMessage: template.welcomeMessage,
+        businessDescription: template.businessDescription,
+        faqContent: template.faqContent,
+        businessHours: template.businessHours,
+        sector: template.sector,
+      },
     });
   }
 
