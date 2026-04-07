@@ -33,7 +33,7 @@
 | 1.2.3 | Crear proyecto Supabase (separado de Euromoto) | 🔴 | 0.5h | Nuevo proyecto, nueva DB |
 | 1.2.4 | Configurar Cloudflare (DNS + dominio chatiro) | 🔴 | 1h | DNS, proxy, SSL, Page Rules |
 | 1.2.5 | Configurar Infisical Cloud (proyecto Chatiro) | 🟠 | 0.5h | Proyecto separado de Euromoto |
-| 1.2.6 | Registrar dominio chatiro.com/.io | 🔴 | 0.5h | Namecheap o Cloudflare Registrar |
+| 1.2.6 | Registrar dominio chatiro.es/.io | 🔴 | 0.5h | Namecheap o Cloudflare Registrar |
 
 ### 1.3 Docker y deployment
 
@@ -44,7 +44,7 @@
 | 1.3.3 | Crear Dockerfile para bff-saas | 🔴 | 0.5h | Similar a platform |
 | 1.3.4 | Crear docker-compose.yml (producción) | 🔴 | 2h | Todos los servicios: platform, bot-engine, bff-saas, evolution, chatwoot, redis, postgres, nginx |
 | 1.3.5 | Crear docker-compose.dev.yml (desarrollo local) | 🟠 | 1h | Override con volumes, hot-reload |
-| 1.3.6 | Configurar nginx reverse proxy | 🔴 | 1h | Routing: api.chatiro.com → servicios, app.chatiro.com → frontend |
+| 1.3.6 | Configurar nginx reverse proxy | 🔴 | 1h | Routing: api.chatiro.es → servicios, app.chatiro.es → frontend |
 | 1.3.7 | Crear .env.example con todas las variables | 🟠 | 0.5h | Documentar cada variable |
 
 ---
@@ -374,7 +374,7 @@
 | 11.5 | Template: solicitud de cita | 🟠 | 1h | "Nueva solicitud de cita para {fecha}" |
 | 11.6 | Template: alerta de límite de mensajes | 🟡 | 1h | "Te quedan X mensajes" |
 | 11.7 | Template: WhatsApp desconectado | 🟠 | 1h | "Tu WhatsApp se ha desconectado, reconecta" |
-| 11.8 | Configurar dominio de envío (noreply@chatiro.com) | 🔴 | 1h | DNS records (SPF, DKIM, DMARC) |
+| 11.8 | Configurar dominio de envío (noreply@chatiro.es) | 🔴 | 1h | DNS records (SPF, DKIM, DMARC) |
 
 ---
 
@@ -408,7 +408,7 @@
 |----|-------|-----------|------------|-------|
 | 13.1 | Deploy docker-compose en Hetzner VPS | 🔴 | 2h | docker compose up -d |
 | 13.2 | Configurar SSL con Let's Encrypt (certbot + nginx) | 🔴 | 1h | Auto-renewal |
-| 13.3 | Configurar Cloudflare → VPS (DNS A records) | 🔴 | 0.5h | api.chatiro.com, chatwoot.chatiro.com |
+| 13.3 | Configurar Cloudflare → VPS (DNS A records) | 🔴 | 0.5h | api.chatiro.es, chatwoot.chatiro.es |
 | 13.4 | Deploy frontend en Cloudflare Pages | 🔴 | 1h | Build Angular + deploy |
 | 13.5 | Configurar Infisical con secrets de producción | 🔴 | 1h | Todos los API keys, URLs, tokens |
 | 13.6 | Migrar DB de producción (Supabase) | 🔴 | 0.5h | prisma migrate deploy |

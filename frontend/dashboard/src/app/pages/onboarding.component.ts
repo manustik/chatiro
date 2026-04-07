@@ -46,7 +46,7 @@ import { TenantService } from '../core/services/tenant.service';
           <div class="field">
             <label for="slug">Slug (URL amigable)</label>
             <div class="input-wrapper">
-              <span class="input-prefix">chatiro.com/</span>
+              <span class="input-prefix">chatiro.es/</span>
               <input
                 id="slug"
                 type="text"

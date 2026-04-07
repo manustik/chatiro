@@ -542,7 +542,7 @@ export class ChatService {
     // Add "Powered by" footer for free trial plans
     const finalText =
       tenant.plan === 'FREE_TRIAL'
-        ? `${text}\n\n— _Powered by Chatiro.com_`
+        ? `${text}\n\n— _Powered by Chatiro.es_`
         : text;
 
     try {

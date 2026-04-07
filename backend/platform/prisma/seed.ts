@@ -38,7 +38,7 @@ async function main() {
         'P: ¿Aceptáis grupos? R: Sí, tenemos un salón privado para grupos de hasta 20 personas.',
         'P: ¿Tenéis opciones veganas? R: Sí, tenemos varias opciones veganas y vegetarianas en nuestra carta.',
       ].join('\n'),
-      ownerEmail: 'demo@chatiro.com',
+      ownerEmail: 'demo@chatiro.es',
       ownerPhone: '+34600000000',
       messagesPerMonth: 1000,
     },
