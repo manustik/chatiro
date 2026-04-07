@@ -36,11 +36,13 @@ model Tenant {
   sector              String?
 
   // WhatsApp
-  whatsappProvider    WhatsAppProvider @default(EVOLUTION)
-  whatsappPhoneNumber String?
-  whatsappInstanceId  String? // Evolution instance name
-  whatsappWabaId      String? // Meta WABA ID (phase 2)
-  whatsappConnected   Boolean @default(false)
+  whatsappProvider       WhatsAppProvider @default(EVOLUTION)
+  whatsappPhoneNumber    String?
+  whatsappInstanceId     String? // Evolution instance name (null for Cloud API tenants)
+  whatsappWabaId         String? // Meta WABA ID
+  whatsappPhoneNumberId  String?   @unique  // Meta Cloud API phone number ID
+  whatsappAccessToken    String?            // System User token for Graph API (encrypted in prod)
+  whatsappConnected      Boolean @default(false)
 
   // Chatwoot (Professional+)
   chatwootAccountId Int?

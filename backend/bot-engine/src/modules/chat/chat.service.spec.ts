@@ -28,7 +28,7 @@ describe('ChatService', () => {
       sabado: { closed: true },
     },
     systemPrompt: null,
-    whatsappInstanceId: 'saas-test-business',
+    whatsappConnected: true,
     whatsappConnected: true,
     whatsappPhoneNumber: '34600000000',
     plan: 'STARTER',

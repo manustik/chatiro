@@ -38,9 +38,12 @@ export class ApiService {
     return this.http.delete<{ ok: boolean }>(`${this.baseUrl}/tenant/${tenantId}`);
   }
 
-  // WhatsApp
-  getWhatsAppQr(tenantId: string) {
-    return this.http.get<{ qrCode: string }>(`${this.baseUrl}/tenant/${tenantId}/whatsapp/connect`);
+  // WhatsApp (Cloud API)
+  connectWhatsApp(tenantId: string, code: string) {
+    return this.http.post<{ phoneNumber: string; wabaId: string; phoneNumberId: string }>(
+      `${this.baseUrl}/tenant/${tenantId}/whatsapp/connect`,
+      { code },
+    );
   }
 
   getWhatsAppStatus(tenantId: string) {

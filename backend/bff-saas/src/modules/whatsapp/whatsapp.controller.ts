@@ -1,16 +1,8 @@
-import {
-  Controller,
-  Delete,
-  Get,
-  Logger,
-  NotFoundException,
-  Param,
-  ForbiddenException,
-  UseGuards,
-} from '@nestjs/common';
+import { Controller, Delete, Get, Post, Body, Logger, Param, ForbiddenException, UseGuards } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { SupabaseGuard, CurrentUser } from '../auth';
 import { PrismaService } from '../../prisma';
+import { fetchWithTimeout } from '@chatiro/utils';
 
 @Controller('tenant/:tenantId/whatsapp')
 @UseGuards(SupabaseGuard)
@@ -18,38 +10,33 @@ export class WhatsAppBffController {
   private readonly logger = new Logger(WhatsAppBffController.name);
   private readonly platformUrl: string;
 
-  constructor(
-    private prisma: PrismaService,
-    private config: ConfigService,
-  ) {
+  constructor(private prisma: PrismaService, private config: ConfigService) {
     this.platformUrl = this.config.getOrThrow('PLATFORM_URL');
   }
 
-  private async verifyOwnership(
-    tenantId: string,
-    userId: string,
-  ): Promise<void> {
-    const tenant = await this.prisma.tenant.findFirst({
-      where: { id: tenantId, ownerId: userId },
-    });
+  private async verifyOwnership(tenantId: string, userId: string) {
+    const tenant = await this.prisma.tenant.findFirst({ where: { id: tenantId, ownerId: userId } });
     if (!tenant) throw new ForbiddenException('Tenant not found or not owned');
   }
 
-  @Get('connect')
-  async getQrCode(
+  @Post('connect')
+  async connect(
     @Param('tenantId') tenantId: string,
     @CurrentUser('id') userId: string,
+    @Body() body: { code: string },
   ) {
     await this.verifyOwnership(tenantId, userId);
-
-    const res = await fetch(
-      `${this.platformUrl}/api/v1/whatsapp/connect/${tenantId}/qr`,
-    );
+    const res = await fetchWithTimeout(`${this.platformUrl}/api/v1/whatsapp/connect/${tenantId}/cloud`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ code: body.code }),
+      timeout: 30000,
+    });
     if (!res.ok) {
-      this.logger.error(`Platform QR error: ${res.status}`);
-      throw new Error('Failed to get QR code');
+      const err = await res.text();
+      this.logger.error(`Platform connect error: ${res.status} ${err}`);
+      throw new Error('Failed to connect WhatsApp');
     }
-
     return res.json();
   }
 
@@ -59,15 +46,8 @@ export class WhatsAppBffController {
     @CurrentUser('id') userId: string,
   ) {
     await this.verifyOwnership(tenantId, userId);
-
-    const res = await fetch(
-      `${this.platformUrl}/api/v1/whatsapp/connect/${tenantId}/status`,
-    );
-    if (!res.ok) {
-      this.logger.error(`Platform status error: ${res.status}`);
-      throw new Error('Failed to get connection status');
-    }
-
+    const res = await fetchWithTimeout(`${this.platformUrl}/api/v1/whatsapp/connect/${tenantId}/status`, { timeout: 10000 });
+    if (!res.ok) throw new Error('Failed to get connection status');
     return res.json();
   }
 
@@ -77,16 +57,8 @@ export class WhatsAppBffController {
     @CurrentUser('id') userId: string,
   ) {
     await this.verifyOwnership(tenantId, userId);
-
-    const res = await fetch(
-      `${this.platformUrl}/api/v1/whatsapp/connect/${tenantId}`,
-      { method: 'DELETE' },
-    );
-    if (!res.ok) {
-      this.logger.error(`Platform disconnect error: ${res.status}`);
-      throw new Error('Failed to disconnect WhatsApp');
-    }
-
+    const res = await fetchWithTimeout(`${this.platformUrl}/api/v1/whatsapp/connect/${tenantId}`, { method: 'DELETE', timeout: 10000 });
+    if (!res.ok) throw new Error('Failed to disconnect WhatsApp');
     return res.json();
   }
 }

@@ -1,304 +1,195 @@
-import { Injectable, Logger, NotFoundException } from '@nestjs/common';
+import { Injectable, Logger, NotFoundException, BadRequestException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { PrismaService } from '../../prisma';
-import { EvolutionService } from '../evolution';
+import { fetchWithTimeout } from '@chatiro/utils';
+
+const GRAPH_API_URL = 'https://graph.facebook.com/v21.0';
 
 @Injectable()
 export class WhatsAppService {
   private readonly logger = new Logger(WhatsAppService.name);
-  private readonly platformUrl: string;
-  private readonly webhookUrl: string;
-
-  // Track messageIds sent by the bot to avoid interpreting them as agent handoff
-  private readonly botSentMessages = new Set<string>();
-  private readonly botSentMaxAge = 60_000; // cleanup after 60s
+  private readonly metaAppId: string;
+  private readonly metaAppSecret: string;
+  private readonly systemToken: string;
 
   constructor(
     private prisma: PrismaService,
-    private evolution: EvolutionService,
     private config: ConfigService,
   ) {
-    this.platformUrl = this.config.getOrThrow('PLATFORM_URL');
-    this.webhookUrl =
-      this.config.get('PLATFORM_WEBHOOK_URL') || this.platformUrl;
+    this.metaAppId = this.config.get('META_APP_ID') || '';
+    this.metaAppSecret = this.config.get('META_APP_SECRET') || '';
+    this.systemToken = this.config.get('META_SYSTEM_TOKEN') || '';
   }
 
-  async provisionInstance(tenantId: string): Promise<string> {
-    const tenant = await this.prisma.tenant.findUnique({
-      where: { id: tenantId },
-    });
+  /**
+   * Exchange the authorization code from Embedded Signup for access token,
+   * then extract WABA ID and phone number ID.
+   */
+  async connectViaEmbeddedSignup(tenantId: string, code: string): Promise<any> {
+    const tenant = await this.prisma.tenant.findUnique({ where: { id: tenantId } });
     if (!tenant) throw new NotFoundException('Tenant not found');
 
-    const instanceName = `saas-${tenant.slug}`;
-    const webhookUrl = `${this.webhookUrl}/api/v1/whatsapp/webhook/${tenant.slug}`;
+    // 1. Exchange code for token
+    const tokenRes = await fetchWithTimeout(
+      `${GRAPH_API_URL}/oauth/access_token?client_id=${this.metaAppId}&client_secret=${this.metaAppSecret}&code=${code}`,
+      { timeout: 15000 },
+    );
+    if (!tokenRes.ok) {
+      const err = await tokenRes.text();
+      this.logger.error(`Token exchange failed: ${err}`);
+      throw new BadRequestException('Failed to exchange authorization code');
+    }
+    const { access_token } = await tokenRes.json() as any;
 
-    this.logger.log(
-      `Provisioning WhatsApp instance "${instanceName}" for tenant ${tenant.slug}`,
+    // 2. Debug token to get shared WABAs
+    const debugRes = await fetchWithTimeout(
+      `${GRAPH_API_URL}/debug_token?input_token=${access_token}`,
+      { headers: { Authorization: `Bearer ${this.systemToken}` }, timeout: 15000 },
+    );
+    const debugData = await debugRes.json() as any;
+
+    // Extract WABA ID from granular scopes
+    const scopes = debugData.data?.granular_scopes || [];
+    const wabaScope = scopes.find((s: any) => s.scope === 'whatsapp_business_management');
+    const wabaId = wabaScope?.target_ids?.[0];
+
+    if (!wabaId) throw new BadRequestException('No WhatsApp Business Account found');
+
+    // 3. Get phone numbers for this WABA
+    const phonesRes = await fetchWithTimeout(
+      `${GRAPH_API_URL}/${wabaId}/phone_numbers`,
+      { headers: { Authorization: `Bearer ${this.systemToken}` }, timeout: 15000 },
+    );
+    const phonesData = await phonesRes.json() as any;
+    const phone = phonesData.data?.[0];
+
+    if (!phone) throw new BadRequestException('No phone number found in WABA');
+
+    // 4. Subscribe app to WABA webhooks
+    await fetchWithTimeout(
+      `${GRAPH_API_URL}/${wabaId}/subscribed_apps`,
+      {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${this.systemToken}` },
+        timeout: 15000,
+      },
     );
 
-    await this.evolution.createInstance(instanceName, webhookUrl);
-
+    // 5. Save to DB
     await this.prisma.tenant.update({
       where: { id: tenantId },
-      data: { whatsappInstanceId: instanceName },
+      data: {
+        whatsappProvider: 'META_CLOUD',
+        whatsappWabaId: wabaId,
+        whatsappPhoneNumberId: phone.id,
+        whatsappPhoneNumber: phone.display_phone_number,
+        whatsappConnected: true,
+        whatsappAccessToken: access_token,
+        status: 'ACTIVE',
+      },
     });
 
-    return instanceName;
+    this.logger.log(`WhatsApp Cloud API connected for tenant ${tenantId}: ${phone.display_phone_number}`);
+
+    return {
+      phoneNumber: phone.display_phone_number,
+      wabaId,
+      phoneNumberId: phone.id,
+    };
   }
 
-  async getQrCode(tenantId: string): Promise<{ qrCode: string }> {
-    const tenant = await this.prisma.tenant.findUnique({
-      where: { id: tenantId },
-    });
-    if (!tenant) throw new NotFoundException('Tenant not found');
-
-    let instanceName = tenant.whatsappInstanceId;
-
-    // If instance exists, check if it has a stale session (disconnected from phone).
-    // In that case, delete and recreate to avoid "can't link new devices" error.
-    if (instanceName) {
-      let needsRecreate = false;
-
-      try {
-        const state = await this.evolution.getConnectionState(instanceName);
-        if (state.state === 'close') {
-          this.logger.warn(
-            `Instance "${instanceName}" has stale session (state=close), recreating`,
-          );
-          needsRecreate = true;
-        }
-      } catch {
-        // Instance might not exist in Evolution anymore
-        needsRecreate = true;
-      }
-
-      if (needsRecreate) {
-        try {
-          await this.evolution.deleteInstance(instanceName);
-        } catch {
-          // Already gone
-        }
-        await this.prisma.tenant.update({
-          where: { id: tenantId },
-          data: {
-            whatsappInstanceId: null,
-            whatsappConnected: false,
-            whatsappPhoneNumber: null,
-          },
-        });
-        instanceName = null;
-      }
-    }
-
-    if (!instanceName) {
-      instanceName = await this.provisionInstance(tenantId);
-    }
-
-    let qr = await this.evolution.getQrCode(instanceName);
-
-    // Fallback: if no QR returned even after fresh instance, recreate once more
-    if (!qr.base64) {
-      this.logger.warn(`No QR for "${instanceName}", recreating instance`);
-      try {
-        await this.evolution.deleteInstance(instanceName);
-      } catch {
-        // Instance might not exist anymore
-      }
-      await this.prisma.tenant.update({
-        where: { id: tenantId },
-        data: {
-          whatsappInstanceId: null,
-          whatsappConnected: false,
-          whatsappPhoneNumber: null,
-        },
-      });
-      instanceName = await this.provisionInstance(tenantId);
-      qr = await this.evolution.getQrCode(instanceName);
-    }
-
-    return { qrCode: qr.base64 };
-  }
-
+  /**
+   * Get connection status (simpler than Evolution — always connected once set up)
+   */
   async getConnectionStatus(tenantId: string): Promise<{
-    status: 'disconnected' | 'connecting' | 'connected';
+    status: 'disconnected' | 'connected';
     phoneNumber?: string;
   }> {
-    const tenant = await this.prisma.tenant.findUnique({
-      where: { id: tenantId },
-    });
+    const tenant = await this.prisma.tenant.findUnique({ where: { id: tenantId } });
     if (!tenant) throw new NotFoundException('Tenant not found');
 
-    if (!tenant.whatsappInstanceId) {
+    if (!tenant.whatsappPhoneNumberId || !tenant.whatsappConnected) {
       return { status: 'disconnected' };
     }
 
-    // Try to get live state from Evolution, but fall back to DB on failure
-    let liveState: string | null = null;
-    try {
-      const state = await this.evolution.getConnectionState(
-        tenant.whatsappInstanceId,
-      );
-      liveState = state.state;
-    } catch (e) {
-      this.logger.warn(
-        `Could not reach Evolution for ${tenant.whatsappInstanceId}, using DB state`,
-      );
-    }
-
-    // If Evolution is unreachable, trust the DB
-    if (liveState === null) {
-      return {
-        status: tenant.whatsappConnected ? 'connected' : 'disconnected',
-        phoneNumber: tenant.whatsappPhoneNumber ?? undefined,
-      };
-    }
-
-    // Sync DB if Evolution says connected but DB doesn't know yet
-    if (liveState === 'open' && !tenant.whatsappConnected) {
-      try {
-        const info = await this.evolution.fetchInstance(
-          tenant.whatsappInstanceId,
-        );
-        const raw = Array.isArray(info) ? info[0] : info;
-        const ownerJid = raw?.ownerJid || raw?.instance?.owner || '';
-        const phone = ownerJid.replace(/@s\.whatsapp\.net$/, '');
-
-        await this.prisma.tenant.update({
-          where: { id: tenantId },
-          data: {
-            whatsappConnected: true,
-            whatsappPhoneNumber: phone || null,
-          },
-        });
-
-        return { status: 'connected', phoneNumber: phone };
-      } catch (e) {
-        this.logger.warn('Could not fetch phone number', e);
-      }
-    }
-
-    // Sync DB if Evolution says disconnected but DB still says connected
-    if (liveState === 'close' && tenant.whatsappConnected) {
-      await this.prisma.tenant.update({
-        where: { id: tenantId },
-        data: { whatsappConnected: false },
-      });
-    }
-
-    const statusMap: Record<
-      string,
-      'connected' | 'disconnected' | 'connecting'
-    > = {
-      open: 'connected',
-      close: 'disconnected',
-      connecting: 'connecting',
-    };
-
     return {
-      status: statusMap[liveState] ?? 'disconnected',
+      status: 'connected',
       phoneNumber: tenant.whatsappPhoneNumber ?? undefined,
     };
   }
 
-  async sendMessage(
-    instanceName: string,
-    to: string,
-    text: string,
-  ): Promise<void> {
-    const result = await this.evolution.sendText(instanceName, to, text);
-
-    // Track the messageId so the webhook ignores the fromMe echo
-    const sentId = result?.key?.id;
-    if (sentId) {
-      this.botSentMessages.add(sentId);
-      setTimeout(() => this.botSentMessages.delete(sentId), this.botSentMaxAge);
-    }
-  }
-
-  isBotSentMessage(messageId: string): boolean {
-    return this.botSentMessages.has(messageId);
-  }
-
   /**
-   * Disconnect: deletes the instance to ensure a clean session.
-   * Used when the user wants to change their phone number.
-   * A fresh instance is created on the next QR request.
+   * Send a text message via Meta Cloud API.
+   * Called by bot-engine and inbox.
    */
-  async disconnectInstance(tenantId: string): Promise<void> {
-    const tenant = await this.prisma.tenant.findUnique({
-      where: { id: tenantId },
-    });
-    if (!tenant) throw new NotFoundException('Tenant not found');
-
-    if (!tenant.whatsappInstanceId) {
+  async sendMessage(tenantId: string, to: string, text: string): Promise<void> {
+    const tenant = await this.prisma.tenant.findUnique({ where: { id: tenantId } });
+    if (!tenant?.whatsappPhoneNumberId) {
+      this.logger.warn(`No Cloud API phone for tenant ${tenantId}`);
       return;
     }
 
-    try {
-      await this.evolution.deleteInstance(tenant.whatsappInstanceId);
-    } catch {
-      // Instance might already be gone
-    }
+    // Clean phone number (remove @s.whatsapp.net if present)
+    const cleanPhone = to.replace(/@s\.whatsapp\.net$/, '');
 
-    await this.prisma.tenant.update({
-      where: { id: tenantId },
-      data: {
-        whatsappInstanceId: null,
-        whatsappConnected: false,
-        whatsappPhoneNumber: null,
+    const res = await fetchWithTimeout(
+      `${GRAPH_API_URL}/${tenant.whatsappPhoneNumberId}/messages`,
+      {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${this.systemToken}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          messaging_product: 'whatsapp',
+          to: cleanPhone,
+          type: 'text',
+          text: { body: text },
+        }),
+        timeout: 15000,
       },
-    });
+    );
 
-    this.logger.log(`WhatsApp disconnected for tenant ${tenantId}`);
+    if (!res.ok) {
+      const err = await res.text();
+      this.logger.error(`Cloud API send failed: ${res.status} ${err}`);
+    }
   }
 
   /**
-   * Full deprovision: deletes the Evolution instance and cleans up.
-   * Used when a tenant closes their account or subscription is cancelled.
+   * Disconnect WhatsApp (unsubscribe webhooks, clear DB fields)
    */
-  async deprovisionInstance(tenantId: string): Promise<void> {
-    const tenant = await this.prisma.tenant.findUnique({
-      where: { id: tenantId },
-    });
+  async disconnect(tenantId: string): Promise<void> {
+    const tenant = await this.prisma.tenant.findUnique({ where: { id: tenantId } });
     if (!tenant) throw new NotFoundException('Tenant not found');
 
-    if (tenant.whatsappInstanceId) {
+    // Unsubscribe from WABA webhooks if possible
+    if (tenant.whatsappWabaId) {
       try {
-        await this.evolution.deleteInstance(tenant.whatsappInstanceId);
-      } catch {
-        this.logger.warn(
-          `Could not delete instance ${tenant.whatsappInstanceId}`,
+        await fetchWithTimeout(
+          `${GRAPH_API_URL}/${tenant.whatsappWabaId}/subscribed_apps`,
+          {
+            method: 'DELETE',
+            headers: { Authorization: `Bearer ${this.systemToken}` },
+            timeout: 10000,
+          },
         );
+      } catch {
+        // Best effort
       }
     }
 
     await this.prisma.tenant.update({
       where: { id: tenantId },
       data: {
-        whatsappInstanceId: null,
         whatsappConnected: false,
+        whatsappPhoneNumberId: null,
         whatsappPhoneNumber: null,
+        whatsappWabaId: null,
+        whatsappAccessToken: null,
       },
     });
 
-    this.logger.log(`WhatsApp deprovisioned for tenant ${tenantId}`);
-  }
-
-  async handleConnectionUpdate(
-    tenantSlug: string,
-    data: { state: string },
-  ): Promise<void> {
-    if (data.state === 'close') {
-      this.logger.warn(`WhatsApp disconnected for tenant ${tenantSlug}`);
-      await this.prisma.tenant.update({
-        where: { slug: tenantSlug },
-        data: { whatsappConnected: false },
-      });
-    } else if (data.state === 'open') {
-      await this.prisma.tenant.update({
-        where: { slug: tenantSlug },
-        data: { whatsappConnected: true, status: 'ACTIVE' },
-      });
-    }
+    this.logger.log(`WhatsApp disconnected for tenant ${tenantId}`);
   }
 }

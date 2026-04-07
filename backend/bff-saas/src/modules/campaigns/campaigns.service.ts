@@ -133,8 +133,8 @@ export class CampaignsService {
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
               tenantId: tenant.id,
-              phone: conv.phoneNumber,
-              message: campaign.message,
+              to: conv.phoneNumber,
+              text: campaign.message,
             }),
             timeout: 15000,
           },

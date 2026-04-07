@@ -90,20 +90,6 @@ services:
     networks:
       - chatiro
 
-  # ── Evolution API (WhatsApp connection) ────────
-  evolution:
-    image: atendai/evolution-api:latest
-    env_file: ../.env
-    environment:
-      - SERVER_PORT=8080
-    expose:
-      - '8080'
-    volumes:
-      - evolution_data:/evolution/instances
-    restart: unless-stopped
-    networks:
-      - chatiro
-
   # ── ChromaDB (RAG vector store) ────────────────
   chromadb:
     image: chromadb/chroma:latest
@@ -115,21 +101,7 @@ services:
     networks:
       - chatiro
 
-  # ── Chatwoot (Professional plan agent panel) ──
-  # Uncomment when ready for Professional tier
-  # chatwoot:
-  #   image: chatwoot/chatwoot:latest
-  #   env_file: ../.env.chatwoot
-  #   expose:
-  #     - '3000'
-  #   volumes:
-  #     - chatwoot_data:/app/storage
-  #   restart: unless-stopped
-  #   networks:
-  #     - chatiro
-
 volumes:
-  evolution_data:
   chroma_data:
   # chatwoot_data:
 

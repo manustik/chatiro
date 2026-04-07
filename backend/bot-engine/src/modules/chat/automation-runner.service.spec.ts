@@ -10,7 +10,7 @@ describe('AutomationRunnerService', () => {
   const mockTenant: any = {
     id: 'tenant-1',
     name: 'Test Biz',
-    whatsappInstanceId: 'instance-1',
+    whatsappConnected: true,
     ownerPhone: '5491155551234',
   };
 

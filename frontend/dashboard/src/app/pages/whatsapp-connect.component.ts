@@ -1,7 +1,10 @@
-import { Component, inject, signal, OnDestroy } from '@angular/core';
-import { LucideAngularModule, Wifi, WifiOff, AlertCircle, QrCode, Phone, RefreshCw } from 'lucide-angular';
+import { Component, inject, signal, OnInit, NgZone } from '@angular/core';
+import { LucideAngularModule, Wifi, WifiOff, AlertCircle, Phone, RefreshCw, MessageCircle } from 'lucide-angular';
 import { ApiService } from '../core/services/api.service';
 import { BotSwitcherComponent } from '../core/components/bot-switcher.component';
+import { environment } from '../../environments/environment';
+
+declare var FB: any;
 
 @Component({
   selector: 'app-whatsapp-connect',
@@ -47,36 +50,26 @@ import { BotSwitcherComponent } from '../core/components/bot-switcher.component'
               </button>
             </div>
           }
-          @case ('qr') {
-            <div class="center">
-              <div class="status-icon accent">
-                <lucide-icon [img]="QrCodeIcon" [size]="32"></lucide-icon>
-              </div>
-              <h2>Escanea el codigo QR</h2>
-              <p class="instructions">Abre WhatsApp > Dispositivos vinculados > Vincular dispositivo</p>
-              @if (qrCode()) {
-                <div class="qr-container">
-                  <img [src]="qrCode()" alt="QR Code" class="qr-image">
-                </div>
-              } @else {
-                <div class="qr-container qr-loading">
-                  <div class="loading-spinner"></div>
-                </div>
-              }
-              <button class="btn-outline" (click)="checkStatus()">
-                <lucide-icon [img]="RefreshIcon" [size]="16"></lucide-icon>
-                Ya lo escanee
-              </button>
-            </div>
-          }
           @case ('disconnected') {
             <div class="center">
               <div class="status-icon warning">
                 <lucide-icon [img]="WifiOffIcon" [size]="32"></lucide-icon>
               </div>
               <h2>WhatsApp desconectado</h2>
-              <p class="instructions">Conecta tu WhatsApp para que el bot pueda responder.</p>
-              <button class="btn-primary" (click)="loadQr()">Conectar WhatsApp</button>
+              <p class="instructions">
+                Conecta tu cuenta de WhatsApp Business usando la API oficial de Meta.
+                Se abrira una ventana para vincular tu numero.
+              </p>
+              <button class="btn-primary" (click)="connectWhatsApp()">
+                <lucide-icon [img]="MessageIcon" [size]="18"></lucide-icon>
+                Conectar WhatsApp
+              </button>
+            </div>
+          }
+          @case ('connecting') {
+            <div class="center">
+              <div class="loading-spinner"></div>
+              <p>Conectando con WhatsApp Business...</p>
             </div>
           }
           @case ('error') {
@@ -154,10 +147,6 @@ import { BotSwitcherComponent } from '../core/components/bot-switcher.component'
         background: var(--warning-glow);
         color: var(--warning);
       }
-      &.accent {
-        background: var(--accent-glow);
-        color: var(--accent-light);
-      }
       &.danger {
         background: var(--danger-glow);
         color: var(--danger);
@@ -181,7 +170,7 @@ import { BotSwitcherComponent } from '../core/components/bot-switcher.component'
       color: var(--text-secondary);
       font-size: 14px;
       margin: 0;
-      max-width: 320px;
+      max-width: 360px;
     }
 
     .error-msg {
@@ -190,29 +179,10 @@ import { BotSwitcherComponent } from '../core/components/bot-switcher.component'
       margin: 0;
     }
 
-    .qr-container {
-      width: 280px;
-      height: 280px;
-      border-radius: var(--radius);
-      overflow: hidden;
-      background: white;
+    .btn-primary {
       display: flex;
       align-items: center;
-      justify-content: center;
-      box-shadow: 0 0 40px var(--accent-glow);
-    }
-
-    .qr-loading {
-      background: var(--bg-glass);
-    }
-
-    .qr-image {
-      width: 100%;
-      height: 100%;
-      object-fit: contain;
-    }
-
-    .btn-primary {
+      gap: 8px;
       padding: 12px 28px;
       border: none;
       border-radius: var(--radius-sm);
@@ -281,13 +251,13 @@ import { BotSwitcherComponent } from '../core/components/bot-switcher.component'
     }
   `,
 })
-export class WhatsappConnectComponent implements OnDestroy {
+export class WhatsappConnectComponent implements OnInit {
   private api = inject(ApiService);
-  private pollTimer: any;
+  private zone = inject(NgZone);
+  private fbInitialized = false;
 
   selectedTenantId = signal<string | null>(null);
-  status = signal<'loading' | 'connected' | 'disconnected' | 'qr' | 'error'>('loading');
-  qrCode = signal('');
+  status = signal<'loading' | 'connected' | 'disconnected' | 'connecting' | 'error'>('loading');
   phoneNumber = signal('');
   errorMsg = signal('');
   disconnecting = signal(false);
@@ -295,26 +265,21 @@ export class WhatsappConnectComponent implements OnDestroy {
   WifiIcon = Wifi;
   WifiOffIcon = WifiOff;
   AlertIcon = AlertCircle;
-  QrCodeIcon = QrCode;
   PhoneIcon = Phone;
   RefreshIcon = RefreshCw;
+  MessageIcon = MessageCircle;
 
-  ngOnDestroy() {
-    clearInterval(this.pollTimer);
+  ngOnInit() {
+    this.initFacebookSdk();
   }
 
   onBotChanged(t: any) {
-    clearInterval(this.pollTimer);
     this.selectedTenantId.set(t.id);
     this.checkStatus();
   }
 
-  private getTenantId(): string | null {
-    return this.selectedTenantId();
-  }
-
   checkStatus() {
-    const tid = this.getTenantId();
+    const tid = this.selectedTenantId();
     if (!tid) return;
     this.status.set('loading');
     this.api.getWhatsAppStatus(tid).subscribe({
@@ -322,7 +287,6 @@ export class WhatsappConnectComponent implements OnDestroy {
         if (res.status === 'connected') {
           this.status.set('connected');
           this.phoneNumber.set(res.phoneNumber || '');
-          clearInterval(this.pollTimer);
         } else {
           this.status.set('disconnected');
         }
@@ -334,32 +298,56 @@ export class WhatsappConnectComponent implements OnDestroy {
     });
   }
 
-  loadQr() {
-    const tid = this.getTenantId();
+  connectWhatsApp() {
+    const tid = this.selectedTenantId();
     if (!tid) return;
-    this.status.set('qr');
-    this.qrCode.set('');
-    this.api.getWhatsAppQr(tid).subscribe({
-      next: (res) => {
-        this.qrCode.set(res.qrCode);
-        this.startPolling();
-      },
-      error: (err) => {
-        this.status.set('error');
-        this.errorMsg.set(err.error?.message || err.message || 'No se pudo obtener el QR');
+
+    if (typeof FB === 'undefined') {
+      this.status.set('error');
+      this.errorMsg.set('Facebook SDK no cargado. Recarga la pagina e intenta de nuevo.');
+      return;
+    }
+
+    this.status.set('connecting');
+
+    FB.login((response: any) => {
+      this.zone.run(() => {
+        if (response.authResponse?.code) {
+          this.api.connectWhatsApp(tid, response.authResponse.code).subscribe({
+            next: (res) => {
+              this.status.set('connected');
+              this.phoneNumber.set(res.phoneNumber);
+            },
+            error: (err) => {
+              this.status.set('error');
+              this.errorMsg.set(err.error?.message || 'Error al conectar WhatsApp');
+            },
+          });
+        } else {
+          this.status.set('disconnected');
+        }
+      });
+    }, {
+      config_id: '', // Meta Login Configuration ID (set when app is created)
+      response_type: 'code',
+      override_default_response_type: true,
+      extras: {
+        setup: {},
+        featureType: '',
+        sessionInfoVersion: 2,
       },
     });
   }
 
   changeNumber() {
-    const tid = this.getTenantId();
+    const tid = this.selectedTenantId();
     if (!tid) return;
     this.disconnecting.set(true);
     this.api.disconnectWhatsApp(tid).subscribe({
       next: () => {
         this.disconnecting.set(false);
         this.phoneNumber.set('');
-        this.loadQr();
+        this.status.set('disconnected');
       },
       error: (err) => {
         this.disconnecting.set(false);
@@ -369,20 +357,29 @@ export class WhatsappConnectComponent implements OnDestroy {
     });
   }
 
-  private startPolling() {
-    const tid = this.getTenantId();
-    if (!tid) return;
-    clearInterval(this.pollTimer);
-    this.pollTimer = setInterval(() => {
-      this.api.getWhatsAppStatus(tid).subscribe({
-        next: (res) => {
-          if (res.status === 'connected') {
-            this.status.set('connected');
-            this.phoneNumber.set(res.phoneNumber || '');
-            clearInterval(this.pollTimer);
-          }
-        },
-      });
-    }, 5000);
+  private initFacebookSdk() {
+    if (this.fbInitialized) return;
+
+    const tryInit = () => {
+      if ((window as any).FB) {
+        (window as any).FB.init({
+          appId: environment.metaAppId,
+          autoLogAppEvents: true,
+          xfbml: true,
+          version: 'v21.0',
+        });
+        this.fbInitialized = true;
+      }
+    };
+
+    // SDK may already be loaded
+    tryInit();
+
+    // Or wait for it to load
+    if (!this.fbInitialized) {
+      (window as any).fbAsyncInit = () => {
+        tryInit();
+      };
+    }
   }
 }
