@@ -36,9 +36,9 @@ model Tenant {
   sector              String?
 
   // WhatsApp
-  whatsappProvider       WhatsAppProvider @default(EVOLUTION)
+  whatsappProvider       WhatsAppProvider @default(META_CLOUD)
   whatsappPhoneNumber    String?
-  whatsappInstanceId     String? // Evolution instance name (null for Cloud API tenants)
+  whatsappInstanceId     String? // Deprecated: was Evolution instance name (kept for migration compat)
   whatsappWabaId         String? // Meta WABA ID
   whatsappPhoneNumberId  String?   @unique  // Meta Cloud API phone number ID
   whatsappAccessToken    String?            // System User token for Graph API (encrypted in prod)

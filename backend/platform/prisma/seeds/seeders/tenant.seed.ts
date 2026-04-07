@@ -17,6 +17,13 @@ export interface TenantSeedData {
   ownerEmail?: string;
   ownerPhone?: string;
   messagesPerMonth?: number;
+  // WhatsApp — Meta Cloud API (connected via Embedded Signup, not seeded)
+  whatsappProvider?: 'META_CLOUD';
+  whatsappConnected?: boolean;
+  whatsappPhoneNumber?: string | null;
+  whatsappPhoneNumberId?: string | null;
+  whatsappAccessToken?: string | null;
+  whatsappInstanceId?: string | null;
 }
 
 const DEMO_TENANT: TenantSeedData = {
@@ -52,6 +59,13 @@ const DEMO_TENANT: TenantSeedData = {
   ownerEmail: 'demo@chatiro.com',
   ownerPhone: '+34600000000',
   messagesPerMonth: 1000,
+  // WhatsApp — users connect via Embedded Signup, not seeded
+  whatsappProvider: 'META_CLOUD',
+  whatsappConnected: false,
+  whatsappPhoneNumber: null,
+  whatsappPhoneNumberId: null,
+  whatsappAccessToken: null,
+  whatsappInstanceId: null,
 };
 
 const PLAN_LIMITS: Record<string, number> = {

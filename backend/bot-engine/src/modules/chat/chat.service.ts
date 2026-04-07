@@ -539,6 +539,12 @@ export class ChatService {
       return;
     }
 
+    // Add "Powered by" footer for free trial plans
+    const finalText =
+      tenant.plan === 'FREE_TRIAL'
+        ? `${text}\n\n— _Powered by Chatiro.com_`
+        : text;
+
     try {
       await withRetry(
         async () => {
@@ -550,7 +556,7 @@ export class ChatService {
               body: JSON.stringify({
                 tenantId: tenant.id,
                 to,
-                text,
+                text: finalText,
               }),
               timeout: 15000,
             },

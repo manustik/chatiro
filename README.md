@@ -58,8 +58,8 @@ Un negocio se registra, configura su bot (nombre, descripcion, sector), sube doc
 - [x] Limite de documentos por plan (Free: 3, Starter: 10, Pro: 50, Enterprise: ilimitado)
 
 ### WhatsApp
-- [x] Conexion via QR (Evolution API)
-- [x] Recepcion de mensajes (webhook)
+- [x] Conexion via Embedded Signup (Meta Cloud API oficial)
+- [x] Recepcion de mensajes (webhook Meta)
 - [x] Respuesta automatica con IA (Sentinel AI → OpenRouter)
 - [x] Desconexion y reconexion
 
@@ -104,6 +104,16 @@ Un negocio se registra, configura su bot (nombre, descripcion, sector), sube doc
 - [x] Error handling en inbox cuando WhatsApp no conectado
 - [x] Reset mensual automatico del contador (cron el 1ro de cada mes, archiva en UsageRecord)
 
+### Onboarding — Sector templates
+- [x] 8 sectores predefinidos (peluqueria, clinica, restaurante, gimnasio, hotel, tienda, inmobiliaria, educacion)
+- [x] Cada template incluye: system prompt, FAQ, horarios de atencion
+- [x] Seleccion de sector al crear bot (quick setup)
+
+### Email transaccional (Resend)
+- [x] Notificacion de nuevo lead capturado
+- [x] Confirmacion de cita solicitada
+- [x] Alertas al propietario del negocio
+
 ### Seeds
 - [x] `pnpm seed` — menu interactivo con 4 presets
 - [x] `pnpm seed:fresh` — 4 cuentas Supabase sin tenants (para onboarding)
@@ -127,11 +137,11 @@ Un negocio se registra, configura su bot (nombre, descripcion, sector), sube doc
 - [x] Tracking por mensaje (sent/failed con error)
 - [x] Polling de estado (DRAFT→SENDING→SENT/FAILED)
 - [x] Gate de plan (Professional+ requerido)
-- [ ] Plantillas personalizables
-- [ ] Segmentacion de contactos
-- [ ] Programacion de envios
+- [ ] Plantillas personalizables — *Proximamente (plan gate)*
+- [ ] Segmentacion de contactos — *Proximamente*
+- [ ] Programacion de envios — *Proximamente*
 
-### Automatizaciones MVP (Enterprise)
+### Automatizaciones MVP (Enterprise) ✓ Implementada
 - [x] Triggers: nuevo lead, nueva cita, palabra clave
 - [x] Acciones: enviar WhatsApp, notificar propietario
 - [x] Templates con variables ({{name}}, {{phone}}, etc.)
@@ -179,13 +189,13 @@ Un negocio se registra, configura su bot (nombre, descripcion, sector), sube doc
        │  Platform    │ │  Bot  │ │  Sentinel  │
        │  (NestJS)    │ │Engine │ │  AI        │
        │  :3010       │ │:3030  │ │  :5002     │
-       └──────┬───────┘ └──┬───┘ └────────────┘
-              │            │
-       ┌──────▼──────┐     │
-       │  Evolution  │     │
-       │  API        │◄────┘
-       │  :8080      │
-       └─────────────┘
+       └──────┬───────┘ └──────┘ └────────────┘
+              │
+       ┌──────▼──────┐
+       │  Meta Graph  │
+       │  API (Cloud) │
+       │  (externo)   │
+       └──────────────┘
               │
        ┌──────▼──────┐
        │  Supabase   │
@@ -200,11 +210,12 @@ Un negocio se registra, configura su bot (nombre, descripcion, sector), sube doc
 |----------|--------|-----------------|
 | **Frontend** | 4200 | Dashboard Angular (standalone components, signals) |
 | **BFF SaaS** | 3020 | Gateway autenticado, proxy a Platform, validacion de ownership |
-| **Platform** | 3010 | Logica core: WhatsApp, Knowledge Base, CRUD tenants |
+| **Platform** | 3010 | Logica core: WhatsApp (Meta Cloud API), Knowledge Base, CRUD tenants |
 | **Bot Engine** | 3030 | Procesa mensajes entrantes, llama a Sentinel AI, ejecuta tools |
 | **Sentinel AI** | 5002 | Proxy a OpenRouter/OpenAI, chat completion con tools |
-| **Evolution API** | 8080 | Conexion WhatsApp (QR, envio/recepcion mensajes) |
 | **Supabase** | - | Auth + PostgreSQL + pgvector |
+
+> **WhatsApp**: Se conecta directamente via Meta Cloud API (Graph API v21.0). No requiere servicio self-hosted.
 
 ---
 
@@ -230,7 +241,7 @@ El webhook de WhatsApp solo procesa mensajes de tenants con `status === 'ACTIVE'
 - **Backend**: NestJS (monorepo pnpm workspaces)
 - **DB**: Supabase PostgreSQL + pgvector
 - **AI**: OpenRouter (via Sentinel) + OpenAI Embeddings (`text-embedding-3-small`)
-- **WhatsApp**: Evolution API v2.3.6 (self-hosted Docker)
+- **WhatsApp**: Meta Cloud API oficial (Graph API v21.0)
 - **Auth**: Supabase Auth (email/password)
 - **Libs compartidas**: `@chatiro/dtos`, `@chatiro/utils`
 
@@ -250,6 +261,8 @@ Generadas con `pnpm seed:all-plans`. Cada cuenta tiene un negocio con un plan di
 > **Nota**: Ejecutar cualquier seed borra TODOS los datos (BD + usuarios Supabase Auth, incluidas cuentas Google).
 >
 > Presets disponibles: `pnpm seed` (menu interactivo), `pnpm seed:fresh` (solo cuentas, para onboarding), `pnpm seed:all-plans` (cuentas + tenants + conversaciones).
+>
+> **WhatsApp**: La conexion requiere configurar una Meta Business Account y completar el Embedded Signup desde el dashboard.
 
 ---
 
@@ -279,9 +292,17 @@ OPENAI_API_KEY=...             # embeddings (platform)
 OPENROUTER_API_KEY=...         # chat completion (sentinel)
 AI_MODEL=...                   # modelo del bot-engine
 
-# WhatsApp
-EVOLUTION_API_URL=http://localhost:8080
-EVOLUTION_API_KEY=...
+# WhatsApp (Meta Cloud API)
+META_APP_ID=...
+META_APP_SECRET=...
+META_SYSTEM_TOKEN=...
+META_WEBHOOK_VERIFY_TOKEN=...
+
+# Email (Resend)
+RESEND_API_KEY=re_...
+
+# Monitoring
+SENTRY_DSN=https://...
 
 # Services
 PLATFORM_URL=http://localhost:3011
