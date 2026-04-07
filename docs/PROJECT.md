@@ -103,7 +103,7 @@ necesita API de Meta. Escanea un QR, sube su info y el bot funciona. La IA se en
 ### Vista de 30 segundos
 
 ```
-1. Te registras en chatiro.com
+1. Te registras en chatiro.es
 2. Eliges un plan (Starter 29€/mes o Professional 79€/mes)
 3. Rellenas datos de tu negocio (nombre, horarios, FAQ)
 4. Escaneas un QR con tu WhatsApp
@@ -742,16 +742,16 @@ docker compose exec platform npx prisma migrate deploy
 
 # 6. Verificar
 docker compose ps
-curl https://api.chatiro.com/health
+curl https://api.chatiro.es/health
 ```
 
 ### DNS (Cloudflare)
 
 | Registro | Tipo | Valor |
 |----------|------|-------|
-| api.chatiro.com | A | IP del VPS |
-| chatwoot.chatiro.com | A | IP del VPS |
-| app.chatiro.com | CNAME | chatiro.pages.dev |
+| api.chatiro.es | A | IP del VPS |
+| chatwoot.chatiro.es | A | IP del VPS |
+| app.chatiro.es | CNAME | chatiro.pages.dev |
 
 ### Frontend (Cloudflare Pages)
 

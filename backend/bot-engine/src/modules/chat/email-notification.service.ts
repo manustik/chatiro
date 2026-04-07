@@ -16,7 +16,7 @@ export class EmailNotificationService {
       this.logger.warn('RESEND_API_KEY not configured — email notifications disabled');
     }
     this.from =
-      this.config.get('EMAIL_FROM') || 'Chatiro <noreply@chatiro.com>';
+      this.config.get('EMAIL_FROM') || 'Chatiro <noreply@chatiro.es>';
   }
 
   async notifyNewLead(

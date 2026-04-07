@@ -4,7 +4,7 @@
 > El cliente se registra, conecta su número y tiene un bot funcional en minutos.
 >
 > **Nombre**: Chatiro
-> **Dominio**: chatiro.com / chatiro.io (pendiente de registro)
+> **Dominio**: chatiro.es / chatiro.io (pendiente de registro)
 > **Mercado**: España (expansión internacional futura)
 
 ---
@@ -818,7 +818,7 @@ Alternativas consideradas y descartadas:
 | Supabase (free tier)        | 0€        |
 | Infisical Cloud (free tier) | 0€        |
 | Cloudflare (DNS + Pages)    | 0€        |
-| Dominio chatiro.com/.io     | ~1€       |
+| Dominio chatiro.es/.io     | ~1€       |
 | **Total**                   | **~9€/mes** |
 
 > Con **1 solo cliente Starter (29€/mes)** ya se cubre toda la infra.

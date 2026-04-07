@@ -114,7 +114,7 @@ import { TenantService } from '../core/services/tenant.service';
                       }
                     </ul>
                     @if (p.id === 'ENTERPRISE') {
-                      <a href="mailto:soporte&#64;chatiro.com" class="btn-plan">Contactar</a>
+                      <a href="mailto:soporte&#64;chatiro.es" class="btn-plan">Contactar</a>
                     } @else {
                       <button class="btn-plan" (click)="selectPlan(p.id)" [disabled]="checkingOut()">
                         @if (checkingOut()) { Procesando... } @else { Seleccionar }
