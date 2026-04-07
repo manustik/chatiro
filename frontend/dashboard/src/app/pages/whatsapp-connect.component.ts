@@ -4,7 +4,7 @@ import { ApiService } from '../core/services/api.service';
 import { BotSwitcherComponent } from '../core/components/bot-switcher.component';
 import { environment } from '../../environments/environment';
 
-declare var FB: any;
+declare const FB: any;
 
 @Component({
   selector: 'app-whatsapp-connect',

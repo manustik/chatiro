@@ -29,7 +29,6 @@ describe('ChatService', () => {
     },
     systemPrompt: null,
     whatsappConnected: true,
-    whatsappConnected: true,
     whatsappPhoneNumber: '34600000000',
     plan: 'STARTER',
     status: 'ACTIVE',
