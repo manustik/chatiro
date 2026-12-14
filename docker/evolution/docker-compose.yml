@@ -15,12 +15,12 @@ services:
       SERVER_URL: http://localhost:8080
 
       # Auth
-      AUTHENTICATION_API_KEY: REDACTED_DEV_KEY
+      AUTHENTICATION_API_KEY: ${EVOLUTION_API_KEY:?Set EVOLUTION_API_KEY}
       AUTHENTICATION_EXPOSE_IN_FETCH_INSTANCES: "true"
 
       # Database
       DATABASE_PROVIDER: postgresql
-      DATABASE_CONNECTION_URI: postgresql://evolution:REDACTED_DEV_PASSWORD@evolution-postgres:5432/evolution?schema=evolution_api
+      DATABASE_CONNECTION_URI: postgresql://evolution:${EVOLUTION_DB_PASSWORD:?Set EVOLUTION_DB_PASSWORD}@evolution-postgres:5432/evolution?schema=evolution_api
       DATABASE_CONNECTION_CLIENT_NAME: evolution_exchange
       DATABASE_SAVE_DATA_INSTANCE: "true"
       DATABASE_SAVE_DATA_NEW_MESSAGE: "true"
@@ -74,7 +74,7 @@ services:
     restart: always
     environment:
       POSTGRES_USER: evolution
-      POSTGRES_PASSWORD: REDACTED_DEV_PASSWORD
+      POSTGRES_PASSWORD: ${EVOLUTION_DB_PASSWORD:?Set EVOLUTION_DB_PASSWORD}
       POSTGRES_DB: evolution
     volumes:
       - evolution_pgdata:/var/lib/postgresql/data

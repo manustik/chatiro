@@ -13,7 +13,7 @@ export const CreateTenantSchema = z.object({
     .min(2)
     .max(50)
     .regex(/^[a-z0-9-]+$/),
-  plan: PlanEnum.default('FREE_TRIAL'),
+  // The plan is assigned server-side. Never accept it from the client.
   language: z.string().default('es'),
 });
 export type CreateTenantDto = z.infer<typeof CreateTenantSchema>;
@@ -23,7 +23,10 @@ export const UpdateTenantConfigSchema = z.object({
   welcomeMessage: z.string().max(500).optional(),
   businessDescription: z.string().max(2000).optional(),
   businessHours: z
-    .record(z.object({ open: z.string(), close: z.string(), closed: z.boolean().default(false) }))
+    .record(
+      z.string(),
+      z.object({ open: z.string(), close: z.string(), closed: z.boolean().default(false) }),
+    )
     .optional(),
   faqContent: z.string().max(10000).optional(),
   sector: z.string().max(100).optional(),

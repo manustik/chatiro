@@ -1,5 +1,21 @@
-import { Body, Controller, Delete, Get, Logger, Param, Post, Query, ForbiddenException } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  Headers,
+  Logger,
+  Param,
+  Post,
+  Query,
+  ForbiddenException,
+  Req,
+  UnauthorizedException,
+} from '@nestjs/common';
+import type { RawBodyRequest } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { createHmac, timingSafeEqual } from 'node:crypto';
+import type { Request } from 'express';
 import { PrismaService } from '../../prisma';
 import { WhatsAppService } from './whatsapp.service';
 import { fetchWithTimeout } from '@chatiro/utils';
@@ -9,6 +25,7 @@ export class WhatsAppController {
   private readonly logger = new Logger(WhatsAppController.name);
   private readonly botEngineUrl: string;
   private readonly webhookVerifyToken: string;
+  private readonly metaAppSecret: string;
 
   constructor(
     private whatsappService: WhatsAppService,
@@ -16,7 +33,30 @@ export class WhatsAppController {
     private config: ConfigService,
   ) {
     this.botEngineUrl = this.config.getOrThrow('BOT_ENGINE_URL');
-    this.webhookVerifyToken = this.config.get('META_WEBHOOK_VERIFY_TOKEN') || 'REDACTED_VERIFY_TOKEN';
+    this.webhookVerifyToken = this.config.get('META_WEBHOOK_VERIFY_TOKEN') || '';
+    this.metaAppSecret = this.config.get('META_APP_SECRET') || '';
+  }
+
+  /**
+   * Meta signs the raw request body with the app secret. Never trust the
+   * parsed JSON alone: an unsigned webhook can inject fake messages.
+   */
+  private verifyMetaSignature(
+    rawBody: Buffer | undefined,
+    signature: string | undefined,
+  ): boolean {
+    if (!this.metaAppSecret || !rawBody || !signature) return false;
+
+    const expected = `sha256=${createHmac('sha256', this.metaAppSecret)
+      .update(rawBody)
+      .digest('hex')}`;
+    const receivedBuffer = Buffer.from(signature);
+    const expectedBuffer = Buffer.from(expected);
+
+    return (
+      receivedBuffer.length === expectedBuffer.length &&
+      timingSafeEqual(receivedBuffer, expectedBuffer)
+    );
   }
 
   /**
@@ -29,6 +69,9 @@ export class WhatsAppController {
     @Query('hub.verify_token') token: string,
     @Query('hub.challenge') challenge: string,
   ) {
+    if (!this.webhookVerifyToken) {
+      throw new ForbiddenException('Webhook verify token not configured');
+    }
     if (mode === 'subscribe' && token === this.webhookVerifyToken) {
       this.logger.log('Meta webhook verified');
       return parseInt(challenge);
@@ -41,7 +84,15 @@ export class WhatsAppController {
    * Single endpoint for ALL tenants — routes by phone_number_id.
    */
   @Post('webhook/cloud')
-  async handleCloudWebhook(@Body() body: any) {
+  async handleCloudWebhook(
+    @Headers('x-hub-signature-256') signature: string | undefined,
+    @Req() req: RawBodyRequest<Request>,
+    @Body() body: any,
+  ) {
+    if (!this.verifyMetaSignature(req.rawBody, signature)) {
+      throw new UnauthorizedException('Invalid Meta signature');
+    }
+
     // Always return 200 immediately (Meta requires this)
     const entry = body.entry?.[0];
     const change = entry?.changes?.[0];

@@ -31,8 +31,17 @@ export class WhatsAppService {
 
     // 1. Exchange code for token
     const tokenRes = await fetchWithTimeout(
-      `${GRAPH_API_URL}/oauth/access_token?client_id=${this.metaAppId}&client_secret=${this.metaAppSecret}&code=${code}`,
-      { timeout: 15000 },
+      `${GRAPH_API_URL}/oauth/access_token`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+        body: new URLSearchParams({
+          client_id: this.metaAppId,
+          client_secret: this.metaAppSecret,
+          code,
+        }).toString(),
+        timeout: 15000,
+      },
     );
     if (!tokenRes.ok) {
       const err = await tokenRes.text();

@@ -1,7 +1,8 @@
 export const environment = {
   production: true,
-  supabaseUrl: 'https://your-project-ref.supabase.co',
-  supabaseAnonKey: 'REDACTED_ANON_KEY',
+  // Fill these at build/deploy time. Never commit real keys.
+  supabaseUrl: 'https://your-project.supabase.co',
+  supabaseAnonKey: 'your-anon-key',
   bffUrl: '/api/v1',
   metaAppId: '', // Fill when Meta App is created
 };

@@ -42,7 +42,6 @@ export class TenantService {
     name: string;
     slug: string;
     ownerId: string;
-    plan?: 'FREE_TRIAL' | 'STARTER' | 'PROFESSIONAL' | 'ENTERPRISE';
     language?: string;
   }) {
     // Check bot limit for user's plan
@@ -72,7 +71,7 @@ export class TenantService {
         name: data.name,
         slug: data.slug,
         ownerId: data.ownerId,
-        plan: data.plan ?? userPlan,
+        plan: userPlan,
         language: data.language ?? 'es',
         messagesPerMonth: limits.messagesPerMonth,
         status: 'ACTIVE',

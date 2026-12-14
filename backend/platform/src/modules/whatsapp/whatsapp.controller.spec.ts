@@ -1,9 +1,10 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { ConfigService } from '@nestjs/config';
+import { createHmac } from 'node:crypto';
 import { WhatsAppController } from './whatsapp.controller';
 import { WhatsAppService } from './whatsapp.service';
 import { PrismaService } from '../../prisma';
-import { ForbiddenException } from '@nestjs/common';
+import { ForbiddenException, UnauthorizedException } from '@nestjs/common';
 
 describe('WhatsAppController', () => {
   let controller: WhatsAppController;
@@ -99,18 +100,52 @@ describe('WhatsAppController', () => {
   });
 
   describe('handleCloudWebhook', () => {
+    function signed(body: unknown) {
+      const rawBody = Buffer.from(JSON.stringify(body));
+      const signature = `sha256=${createHmac('sha256', 'REDACTED_VERIFY_TOKEN')
+        .update(rawBody)
+        .digest('hex')}`;
+      return { rawBody, signature };
+    }
+
     it('should return ok for non-message events', async () => {
-      const result = await controller.handleCloudWebhook({
+      const body = {
         entry: [{ changes: [{ field: 'account_update', value: {} }] }],
-      });
+      };
+      const { rawBody, signature } = signed(body);
+
+      const result = await controller.handleCloudWebhook(
+        signature,
+        { rawBody } as any,
+        body,
+      );
       expect(result).toEqual({ ok: true });
     });
 
     it('should return ok when no phoneNumberId in metadata', async () => {
-      const result = await controller.handleCloudWebhook({
+      const body = {
         entry: [{ changes: [{ field: 'messages', value: { metadata: {} } }] }],
-      });
+      };
+      const { rawBody, signature } = signed(body);
+
+      const result = await controller.handleCloudWebhook(
+        signature,
+        { rawBody } as any,
+        body,
+      );
       expect(result).toEqual({ ok: true });
+    });
+
+    it('should reject an invalid Meta signature', async () => {
+      const body = { entry: [] };
+
+      await expect(
+        controller.handleCloudWebhook(
+          'sha256=invalid',
+          { rawBody: Buffer.from(JSON.stringify(body)) } as any,
+          body,
+        ),
+      ).rejects.toThrow(UnauthorizedException);
     });
   });
 });

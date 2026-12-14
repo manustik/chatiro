@@ -21,7 +21,7 @@ export class AllExceptionsFilter implements ExceptionFilter {
       return response.status(400).json({
         statusCode: 400,
         message: 'Validation failed',
-        errors: (exception as ZodError).errors.map((e: ZodIssue) => ({
+        errors: (exception as ZodError).issues.map((e: ZodIssue) => ({
           path: e.path.join('.'),
           message: e.message,
         })),

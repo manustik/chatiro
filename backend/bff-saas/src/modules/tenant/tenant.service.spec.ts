@@ -120,12 +120,11 @@ describe('TenantService', () => {
       ).rejects.toThrow(ConflictException);
     });
 
-    it('should use provided plan and language', async () => {
+    it('should use the account plan and the provided language', async () => {
       (prisma.tenant.findMany as jest.Mock).mockResolvedValue([]);
       (prisma.tenant.findUnique as jest.Mock).mockResolvedValue(null);
       (prisma.tenant.create as jest.Mock).mockResolvedValue({
         ...mockTenant,
-        plan: 'STARTER',
         language: 'en',
       });
 
@@ -133,13 +132,12 @@ describe('TenantService', () => {
         name: 'Mi Negocio',
         slug: 'mi-negocio-2',
         ownerId: 'user-1',
-        plan: 'STARTER',
         language: 'en',
       });
 
       expect(prisma.tenant.create).toHaveBeenCalledWith({
         data: expect.objectContaining({
-          plan: 'STARTER',
+          plan: 'FREE_TRIAL',
           language: 'en',
         }),
       });

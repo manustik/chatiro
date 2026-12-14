@@ -15,7 +15,16 @@ export class InternalApiGuard implements CanActivate {
     const secret = request.headers['x-internal-secret'];
     const expected = this.config.get<string>('INTERNAL_API_SECRET');
 
-    if (!expected) return true; // Skip if not configured (dev mode)
+    if (!expected) {
+      // Fail closed in production. A missing secret must never leave the
+      // internal chat API open to the network.
+      if (process.env.NODE_ENV === 'production') {
+        throw new UnauthorizedException(
+          'INTERNAL_API_SECRET is required in production',
+        );
+      }
+      return true; // Dev convenience only.
+    }
 
     if (secret !== expected) {
       throw new UnauthorizedException('Invalid internal API secret');

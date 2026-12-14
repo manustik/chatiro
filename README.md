@@ -1,4 +1,22 @@
-# Chatiro
+<div align="center">
+  <h1>Chatiro</h1>
+  <p><strong>Open-source WhatsApp AI chatbot SaaS for small businesses.</strong></p>
+  <p>Connect a WhatsApp number, upload your business knowledge and let an AI assistant answer customers 24/7.</p>
+  <p>
+    <a href="LICENSE"><img alt="License" src="https://img.shields.io/badge/license-Apache--2.0-blue?style=for-the-badge" /></a>
+    <a href="https://github.com/manustik/chatiro/actions/workflows/ci.yml"><img alt="CI" src="https://img.shields.io/github/actions/workflow/status/manustik/chatiro/ci.yml?branch=main&style=for-the-badge" /></a>
+    <a href="https://github.com/manustik/chatiro/stargazers"><img alt="Stars" src="https://img.shields.io/github/stars/manustik/chatiro?style=for-the-badge" /></a>
+  </p>
+  <p>
+    <img alt="NestJS" src="https://img.shields.io/badge/NestJS-11-E0234E?logo=nestjs&logoColor=white" />
+    <img alt="Angular" src="https://img.shields.io/badge/Angular-21-DD0031?logo=angular&logoColor=white" />
+    <img alt="Supabase" src="https://img.shields.io/badge/Supabase-Postgres%20%2B%20Auth-3ECF8E?logo=supabase&logoColor=white" />
+    <img alt="WhatsApp" src="https://img.shields.io/badge/WhatsApp-Cloud%20API-25D366?logo=whatsapp&logoColor=white" />
+    <img alt="Stripe" src="https://img.shields.io/badge/Stripe-Billing-635BFF?logo=stripe&logoColor=white" />
+  </p>
+</div>
+
+> **Demo:** no hosted demo yet. Run it locally with the quick start below.
 
 Plataforma SaaS de chatbots con IA para WhatsApp. Permite a negocios crear y gestionar asistentes virtuales que responden automaticamente a sus clientes por WhatsApp.
 
@@ -251,12 +269,14 @@ El webhook de WhatsApp solo procesa mensajes de tenants con `status === 'ACTIVE'
 
 Generadas con `pnpm seed:all-plans`. Cada cuenta tiene un negocio con un plan diferente.
 
-| Plan | Email | Password | Negocio |
-|------|-------|----------|---------|
-| FREE_TRIAL | free@chatiro.dev | REDACTED_SEED_PASSWORD | Peluqueria Luna |
-| STARTER | starter@chatiro.dev | REDACTED_SEED_PASSWORD | Clinica Dental Sonrie |
-| PROFESSIONAL | pro@chatiro.dev | REDACTED_SEED_PASSWORD | Gimnasio PowerFit |
-| ENTERPRISE | enterprise@chatiro.dev | REDACTED_SEED_PASSWORD | Hotel Costa Azul |
+| Plan | Email | Negocio |
+|------|-------|---------|
+| FREE_TRIAL | free@chatiro.dev | Peluqueria Luna |
+| STARTER | starter@chatiro.dev | Clinica Dental Sonrie |
+| PROFESSIONAL | pro@chatiro.dev | Gimnasio PowerFit |
+| ENTERPRISE | enterprise@chatiro.dev | Hotel Costa Azul |
+
+La contraseña de estas cuentas se toma de `SEED_PASSWORD` en `.env`. No hay contraseña por defecto y nunca debe usarse en producción.
 
 > **Nota**: Ejecutar cualquier seed borra TODOS los datos (BD + usuarios Supabase Auth, incluidas cuentas Google).
 >
@@ -318,3 +338,17 @@ STRIPE_PRICE_PROFESSIONAL=price_...
 STRIPE_PRICE_ENTERPRISE=price_...
 FRONTEND_URL=http://localhost:4200
 ```
+
+> La dashboard Angular lee `supabaseUrl` y `supabaseAnonKey` de `frontend/dashboard/src/environments/environment*.ts`. Configura tu proyecto ahí (o en el build de tu despliegue) y no commitees claves reales.
+
+## Contribuir
+
+Lee [CONTRIBUTING.md](CONTRIBUTING.md) y [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md). Las contribuciones entran por Pull Request con lint, tests y build en verde.
+
+## Seguridad
+
+No abras un issue público para vulnerabilidades. Usa la pestaña **Security** del repo o consulta [SECURITY.md](SECURITY.md).
+
+## Licencia
+
+Apache-2.0. Consulta [LICENSE](LICENSE) y [NOTICE](NOTICE).

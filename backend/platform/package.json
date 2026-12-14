@@ -2,9 +2,9 @@
   "name": "@chatiro/platform",
   "version": "0.1.0",
   "description": "Chatiro Platform — Core multi-tenant service",
-  "author": "manustik",
+  "author": "The Chatiro Authors",
   "private": true,
-  "license": "UNLICENSED",
+  "license": "Apache-2.0",
   "scripts": {
     "build": "nest build",
     "format": "prettier --write \"src/**/*.ts\" \"test/**/*.ts\"",
@@ -90,5 +90,14 @@
     ],
     "coverageDirectory": "../coverage",
     "testEnvironment": "node"
+  },
+  "homepage": "https://github.com/manustik/chatiro#readme",
+  "bugs": {
+    "url": "https://github.com/manustik/chatiro/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/manustik/chatiro.git",
+    "directory": "backend/platform"
   }
 }

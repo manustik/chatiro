@@ -15,12 +15,13 @@ validateEnv([
   'DIRECT_URL',
   'SUPABASE_URL',
   'OPENAI_API_KEY',
-  'EVOLUTION_API_URL',
-  'EVOLUTION_API_KEY',
+  'META_APP_SECRET',
+  'META_WEBHOOK_VERIFY_TOKEN',
+  'INTERNAL_API_SECRET',
 ]);
 
 async function bootstrap() {
-  const app = await NestFactory.create(AppModule);
+  const app = await NestFactory.create(AppModule, { rawBody: true });
 
   app.useLogger(app.get(Logger));
 

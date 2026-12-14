@@ -83,6 +83,16 @@ async function showMenu(): Promise<Preset> {
 // ─────────────────────────────────────────────
 
 async function main() {
+  if (
+    process.env.NODE_ENV === 'production' &&
+    process.env.ALLOW_SEED !== 'true'
+  ) {
+    logger.error(
+      'Refusing to run seeds in production. Set ALLOW_SEED=true only if you really need it.',
+    );
+    process.exit(1);
+  }
+
   const { preset: cliPreset, yes, ownerId } = parseArgs();
 
   logger.header('Chatiro — Seed Runner');

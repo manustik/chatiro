@@ -7,15 +7,21 @@ export interface SeedUser {
   name: string;
 }
 
-const SEED_USERS: SeedUser[] = [
-  { email: 'free@chatiro.dev', password: 'REDACTED_SEED_PASSWORD', name: 'María (Free Trial)' },
-  { email: 'starter@chatiro.dev', password: 'REDACTED_SEED_PASSWORD', name: 'Carlos (Starter)' },
-  { email: 'pro@chatiro.dev', password: 'REDACTED_SEED_PASSWORD', name: 'Laura (Professional)' },
-  { email: 'enterprise@chatiro.dev', password: 'REDACTED_SEED_PASSWORD', name: 'Javier (Enterprise)' },
-];
-
 export function getSeedUsers(): SeedUser[] {
-  return SEED_USERS;
+  const password = process.env.SEED_PASSWORD;
+
+  if (!password) {
+    throw new Error(
+      'SEED_PASSWORD is required to seed demo users. Set it in .env (dev only).',
+    );
+  }
+
+  return [
+    { email: 'free@chatiro.dev', password, name: 'María (Free Trial)' },
+    { email: 'starter@chatiro.dev', password, name: 'Carlos (Starter)' },
+    { email: 'pro@chatiro.dev', password, name: 'Laura (Professional)' },
+    { email: 'enterprise@chatiro.dev', password, name: 'Javier (Enterprise)' },
+  ];
 }
 
 function getSupabaseAdmin() {
@@ -42,8 +48,9 @@ export async function seedSupabaseUsers(): Promise<
   logger.section('Creando usuarios en Supabase Auth');
 
   const created: { id: string; email: string }[] = [];
+  const users = getSeedUsers();
 
-  for (const user of SEED_USERS) {
+  for (const user of users) {
     const { data, error } = await supabase.auth.admin.createUser({
       email: user.email,
       password: user.password,
